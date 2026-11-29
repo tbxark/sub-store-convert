@@ -1,6 +1,6 @@
 {
   "name": "sub-store-convert",
-  "version": "2.44.32",
+  "version": "2.44.35",
   "description": "Advanced Subscription Converter for QX, Loon, Surge, Stash and ShadowRocket.",
   "type": "module",
   "module": "./index.js",

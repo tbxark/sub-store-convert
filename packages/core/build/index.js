@@ -219,13 +219,13 @@ var require_buffer = __commonJS({
     var base64 = require_base64_js();
     var ieee754 = require_ieee754();
     var customInspectSymbol = typeof Symbol === "function" && typeof Symbol["for"] === "function" ? Symbol["for"]("nodejs.util.inspect.custom") : null;
-    exports.Buffer = Buffer7;
+    exports.Buffer = Buffer9;
     exports.SlowBuffer = SlowBuffer;
     exports.INSPECT_MAX_BYTES = 50;
     var K_MAX_LENGTH = 2147483647;
     exports.kMaxLength = K_MAX_LENGTH;
-    Buffer7.TYPED_ARRAY_SUPPORT = typedArraySupport();
-    if (!Buffer7.TYPED_ARRAY_SUPPORT && typeof console !== "undefined" && typeof console.error === "function") {
+    Buffer9.TYPED_ARRAY_SUPPORT = typedArraySupport();
+    if (!Buffer9.TYPED_ARRAY_SUPPORT && typeof console !== "undefined" && typeof console.error === "function") {
       console.error(
         "This browser lacks typed array (Uint8Array) support which is required by `buffer` v5.x. Use `buffer` v4.x if you require old browser support."
       );
@@ -243,17 +243,17 @@ var require_buffer = __commonJS({
         return false;
       }
     }
-    Object.defineProperty(Buffer7.prototype, "parent", {
+    Object.defineProperty(Buffer9.prototype, "parent", {
       enumerable: true,
       get: function() {
-        if (!Buffer7.isBuffer(this)) return void 0;
+        if (!Buffer9.isBuffer(this)) return void 0;
         return this.buffer;
       }
     });
-    Object.defineProperty(Buffer7.prototype, "offset", {
+    Object.defineProperty(Buffer9.prototype, "offset", {
       enumerable: true,
       get: function() {
-        if (!Buffer7.isBuffer(this)) return void 0;
+        if (!Buffer9.isBuffer(this)) return void 0;
         return this.byteOffset;
       }
     });
@@ -262,10 +262,10 @@ var require_buffer = __commonJS({
         throw new RangeError('The value "' + length + '" is invalid for option "size"');
       }
       const buf = new Uint8Array(length);
-      Object.setPrototypeOf(buf, Buffer7.prototype);
+      Object.setPrototypeOf(buf, Buffer9.prototype);
       return buf;
     }
-    function Buffer7(arg, encodingOrOffset, length) {
+    function Buffer9(arg, encodingOrOffset, length) {
       if (typeof arg === "number") {
         if (typeof encodingOrOffset === "string") {
           throw new TypeError(
@@ -276,7 +276,7 @@ var require_buffer = __commonJS({
       }
       return from(arg, encodingOrOffset, length);
     }
-    Buffer7.poolSize = 8192;
+    Buffer9.poolSize = 8192;
     function from(value, encodingOrOffset, length) {
       if (typeof value === "string") {
         return fromString(value, encodingOrOffset);
@@ -302,22 +302,22 @@ var require_buffer = __commonJS({
       }
       const valueOf = value.valueOf && value.valueOf();
       if (valueOf != null && valueOf !== value) {
-        return Buffer7.from(valueOf, encodingOrOffset, length);
+        return Buffer9.from(valueOf, encodingOrOffset, length);
       }
       const b = fromObject(value);
       if (b) return b;
       if (typeof Symbol !== "undefined" && Symbol.toPrimitive != null && typeof value[Symbol.toPrimitive] === "function") {
-        return Buffer7.from(value[Symbol.toPrimitive]("string"), encodingOrOffset, length);
+        return Buffer9.from(value[Symbol.toPrimitive]("string"), encodingOrOffset, length);
       }
       throw new TypeError(
         "The first argument must be one of type string, Buffer, ArrayBuffer, Array, or Array-like Object. Received type " + typeof value
       );
     }
-    Buffer7.from = function(value, encodingOrOffset, length) {
+    Buffer9.from = function(value, encodingOrOffset, length) {
       return from(value, encodingOrOffset, length);
     };
-    Object.setPrototypeOf(Buffer7.prototype, Uint8Array.prototype);
-    Object.setPrototypeOf(Buffer7, Uint8Array);
+    Object.setPrototypeOf(Buffer9.prototype, Uint8Array.prototype);
+    Object.setPrototypeOf(Buffer9, Uint8Array);
     function assertSize(size) {
       if (typeof size !== "number") {
         throw new TypeError('"size" argument must be of type number');
@@ -335,24 +335,24 @@ var require_buffer = __commonJS({
       }
       return createBuffer(size);
     }
-    Buffer7.alloc = function(size, fill, encoding) {
+    Buffer9.alloc = function(size, fill, encoding) {
       return alloc(size, fill, encoding);
     };
     function allocUnsafe(size) {
       assertSize(size);
       return createBuffer(size < 0 ? 0 : checked(size) | 0);
     }
-    Buffer7.allocUnsafe = function(size) {
+    Buffer9.allocUnsafe = function(size) {
       return allocUnsafe(size);
     };
-    Buffer7.allocUnsafeSlow = function(size) {
+    Buffer9.allocUnsafeSlow = function(size) {
       return allocUnsafe(size);
     };
     function fromString(string, encoding) {
       if (typeof encoding !== "string" || encoding === "") {
         encoding = "utf8";
       }
-      if (!Buffer7.isEncoding(encoding)) {
+      if (!Buffer9.isEncoding(encoding)) {
         throw new TypeError("Unknown encoding: " + encoding);
       }
       const length = byteLength(string, encoding) | 0;
@@ -393,11 +393,11 @@ var require_buffer = __commonJS({
       } else {
         buf = new Uint8Array(array, byteOffset, length);
       }
-      Object.setPrototypeOf(buf, Buffer7.prototype);
+      Object.setPrototypeOf(buf, Buffer9.prototype);
       return buf;
     }
     function fromObject(obj) {
-      if (Buffer7.isBuffer(obj)) {
+      if (Buffer9.isBuffer(obj)) {
         const len = checked(obj.length) | 0;
         const buf = createBuffer(len);
         if (buf.length === 0) {
@@ -426,15 +426,15 @@ var require_buffer = __commonJS({
       if (+length != length) {
         length = 0;
       }
-      return Buffer7.alloc(+length);
+      return Buffer9.alloc(+length);
     }
-    Buffer7.isBuffer = function isBuffer(b) {
-      return b != null && b._isBuffer === true && b !== Buffer7.prototype;
+    Buffer9.isBuffer = function isBuffer(b) {
+      return b != null && b._isBuffer === true && b !== Buffer9.prototype;
     };
-    Buffer7.compare = function compare(a, b) {
-      if (isInstance(a, Uint8Array)) a = Buffer7.from(a, a.offset, a.byteLength);
-      if (isInstance(b, Uint8Array)) b = Buffer7.from(b, b.offset, b.byteLength);
-      if (!Buffer7.isBuffer(a) || !Buffer7.isBuffer(b)) {
+    Buffer9.compare = function compare(a, b) {
+      if (isInstance(a, Uint8Array)) a = Buffer9.from(a, a.offset, a.byteLength);
+      if (isInstance(b, Uint8Array)) b = Buffer9.from(b, b.offset, b.byteLength);
+      if (!Buffer9.isBuffer(a) || !Buffer9.isBuffer(b)) {
         throw new TypeError(
           'The "buf1", "buf2" arguments must be one of type Buffer or Uint8Array'
         );
@@ -453,7 +453,7 @@ var require_buffer = __commonJS({
       if (y < x) return 1;
       return 0;
     };
-    Buffer7.isEncoding = function isEncoding(encoding) {
+    Buffer9.isEncoding = function isEncoding(encoding) {
       switch (String(encoding).toLowerCase()) {
         case "hex":
         case "utf8":
@@ -471,12 +471,12 @@ var require_buffer = __commonJS({
           return false;
       }
     };
-    Buffer7.concat = function concat(list, length) {
+    Buffer9.concat = function concat(list, length) {
       if (!Array.isArray(list)) {
         throw new TypeError('"list" argument must be an Array of Buffers');
       }
       if (list.length === 0) {
-        return Buffer7.alloc(0);
+        return Buffer9.alloc(0);
       }
       let i;
       if (length === void 0) {
@@ -485,13 +485,13 @@ var require_buffer = __commonJS({
           length += list[i].length;
         }
       }
-      const buffer = Buffer7.allocUnsafe(length);
+      const buffer = Buffer9.allocUnsafe(length);
       let pos = 0;
       for (i = 0; i < list.length; ++i) {
         let buf = list[i];
         if (isInstance(buf, Uint8Array)) {
           if (pos + buf.length > buffer.length) {
-            if (!Buffer7.isBuffer(buf)) buf = Buffer7.from(buf);
+            if (!Buffer9.isBuffer(buf)) buf = Buffer9.from(buf);
             buf.copy(buffer, pos);
           } else {
             Uint8Array.prototype.set.call(
@@ -500,7 +500,7 @@ var require_buffer = __commonJS({
               pos
             );
           }
-        } else if (!Buffer7.isBuffer(buf)) {
+        } else if (!Buffer9.isBuffer(buf)) {
           throw new TypeError('"list" argument must be an Array of Buffers');
         } else {
           buf.copy(buffer, pos);
@@ -510,7 +510,7 @@ var require_buffer = __commonJS({
       return buffer;
     };
     function byteLength(string, encoding) {
-      if (Buffer7.isBuffer(string)) {
+      if (Buffer9.isBuffer(string)) {
         return string.length;
       }
       if (ArrayBuffer.isView(string) || isInstance(string, ArrayBuffer)) {
@@ -552,7 +552,7 @@ var require_buffer = __commonJS({
         }
       }
     }
-    Buffer7.byteLength = byteLength;
+    Buffer9.byteLength = byteLength;
     function slowToString(encoding, start, end) {
       let loweredCase = false;
       if (start === void 0 || start < 0) {
@@ -599,13 +599,13 @@ var require_buffer = __commonJS({
         }
       }
     }
-    Buffer7.prototype._isBuffer = true;
+    Buffer9.prototype._isBuffer = true;
     function swap(b, n, m) {
       const i = b[n];
       b[n] = b[m];
       b[m] = i;
     }
-    Buffer7.prototype.swap16 = function swap16() {
+    Buffer9.prototype.swap16 = function swap16() {
       const len = this.length;
       if (len % 2 !== 0) {
         throw new RangeError("Buffer size must be a multiple of 16-bits");
@@ -615,7 +615,7 @@ var require_buffer = __commonJS({
       }
       return this;
     };
-    Buffer7.prototype.swap32 = function swap32() {
+    Buffer9.prototype.swap32 = function swap32() {
       const len = this.length;
       if (len % 4 !== 0) {
         throw new RangeError("Buffer size must be a multiple of 32-bits");
@@ -626,7 +626,7 @@ var require_buffer = __commonJS({
       }
       return this;
     };
-    Buffer7.prototype.swap64 = function swap64() {
+    Buffer9.prototype.swap64 = function swap64() {
       const len = this.length;
       if (len % 8 !== 0) {
         throw new RangeError("Buffer size must be a multiple of 64-bits");
@@ -639,19 +639,19 @@ var require_buffer = __commonJS({
       }
       return this;
     };
-    Buffer7.prototype.toString = function toString() {
+    Buffer9.prototype.toString = function toString() {
       const length = this.length;
       if (length === 0) return "";
       if (arguments.length === 0) return utf8Slice(this, 0, length);
       return slowToString.apply(this, arguments);
     };
-    Buffer7.prototype.toLocaleString = Buffer7.prototype.toString;
-    Buffer7.prototype.equals = function equals(b) {
-      if (!Buffer7.isBuffer(b)) throw new TypeError("Argument must be a Buffer");
+    Buffer9.prototype.toLocaleString = Buffer9.prototype.toString;
+    Buffer9.prototype.equals = function equals(b) {
+      if (!Buffer9.isBuffer(b)) throw new TypeError("Argument must be a Buffer");
       if (this === b) return true;
-      return Buffer7.compare(this, b) === 0;
+      return Buffer9.compare(this, b) === 0;
     };
-    Buffer7.prototype.inspect = function inspect() {
+    Buffer9.prototype.inspect = function inspect() {
       let str = "";
       const max = exports.INSPECT_MAX_BYTES;
       str = this.toString("hex", 0, max).replace(/(.{2})/g, "$1 ").trim();
@@ -659,13 +659,13 @@ var require_buffer = __commonJS({
       return "<Buffer " + str + ">";
     };
     if (customInspectSymbol) {
-      Buffer7.prototype[customInspectSymbol] = Buffer7.prototype.inspect;
+      Buffer9.prototype[customInspectSymbol] = Buffer9.prototype.inspect;
     }
-    Buffer7.prototype.compare = function compare(target, start, end, thisStart, thisEnd) {
+    Buffer9.prototype.compare = function compare(target, start, end, thisStart, thisEnd) {
       if (isInstance(target, Uint8Array)) {
-        target = Buffer7.from(target, target.offset, target.byteLength);
+        target = Buffer9.from(target, target.offset, target.byteLength);
       }
-      if (!Buffer7.isBuffer(target)) {
+      if (!Buffer9.isBuffer(target)) {
         throw new TypeError(
           'The "target" argument must be one of type Buffer or Uint8Array. Received type ' + typeof target
         );
@@ -738,9 +738,9 @@ var require_buffer = __commonJS({
         else return -1;
       }
       if (typeof val === "string") {
-        val = Buffer7.from(val, encoding);
+        val = Buffer9.from(val, encoding);
       }
-      if (Buffer7.isBuffer(val)) {
+      if (Buffer9.isBuffer(val)) {
         if (val.length === 0) {
           return -1;
         }
@@ -808,13 +808,13 @@ var require_buffer = __commonJS({
       }
       return -1;
     }
-    Buffer7.prototype.includes = function includes(val, byteOffset, encoding) {
+    Buffer9.prototype.includes = function includes(val, byteOffset, encoding) {
       return this.indexOf(val, byteOffset, encoding) !== -1;
     };
-    Buffer7.prototype.indexOf = function indexOf(val, byteOffset, encoding) {
+    Buffer9.prototype.indexOf = function indexOf(val, byteOffset, encoding) {
       return bidirectionalIndexOf(this, val, byteOffset, encoding, true);
     };
-    Buffer7.prototype.lastIndexOf = function lastIndexOf(val, byteOffset, encoding) {
+    Buffer9.prototype.lastIndexOf = function lastIndexOf(val, byteOffset, encoding) {
       return bidirectionalIndexOf(this, val, byteOffset, encoding, false);
     };
     function hexWrite(buf, string, offset, length) {
@@ -852,7 +852,7 @@ var require_buffer = __commonJS({
     function ucs2Write(buf, string, offset, length) {
       return blitBuffer(utf16leToBytes(string, buf.length - offset), buf, offset, length);
     }
-    Buffer7.prototype.write = function write(string, offset, length, encoding) {
+    Buffer9.prototype.write = function write(string, offset, length, encoding) {
       if (offset === void 0) {
         encoding = "utf8";
         length = this.length;
@@ -907,7 +907,7 @@ var require_buffer = __commonJS({
         }
       }
     };
-    Buffer7.prototype.toJSON = function toJSON() {
+    Buffer9.prototype.toJSON = function toJSON() {
       return {
         type: "Buffer",
         data: Array.prototype.slice.call(this._arr || this, 0)
@@ -1030,7 +1030,7 @@ var require_buffer = __commonJS({
       }
       return res;
     }
-    Buffer7.prototype.slice = function slice(start, end) {
+    Buffer9.prototype.slice = function slice(start, end) {
       const len = this.length;
       start = ~~start;
       end = end === void 0 ? len : ~~end;
@@ -1048,14 +1048,14 @@ var require_buffer = __commonJS({
       }
       if (end < start) end = start;
       const newBuf = this.subarray(start, end);
-      Object.setPrototypeOf(newBuf, Buffer7.prototype);
+      Object.setPrototypeOf(newBuf, Buffer9.prototype);
       return newBuf;
     };
     function checkOffset(offset, ext, length) {
       if (offset % 1 !== 0 || offset < 0) throw new RangeError("offset is not uint");
       if (offset + ext > length) throw new RangeError("Trying to access beyond buffer length");
     }
-    Buffer7.prototype.readUintLE = Buffer7.prototype.readUIntLE = function readUIntLE(offset, byteLength2, noAssert) {
+    Buffer9.prototype.readUintLE = Buffer9.prototype.readUIntLE = function readUIntLE(offset, byteLength2, noAssert) {
       offset = offset >>> 0;
       byteLength2 = byteLength2 >>> 0;
       if (!noAssert) checkOffset(offset, byteLength2, this.length);
@@ -1067,7 +1067,7 @@ var require_buffer = __commonJS({
       }
       return val;
     };
-    Buffer7.prototype.readUintBE = Buffer7.prototype.readUIntBE = function readUIntBE(offset, byteLength2, noAssert) {
+    Buffer9.prototype.readUintBE = Buffer9.prototype.readUIntBE = function readUIntBE(offset, byteLength2, noAssert) {
       offset = offset >>> 0;
       byteLength2 = byteLength2 >>> 0;
       if (!noAssert) {
@@ -1080,32 +1080,32 @@ var require_buffer = __commonJS({
       }
       return val;
     };
-    Buffer7.prototype.readUint8 = Buffer7.prototype.readUInt8 = function readUInt8(offset, noAssert) {
+    Buffer9.prototype.readUint8 = Buffer9.prototype.readUInt8 = function readUInt8(offset, noAssert) {
       offset = offset >>> 0;
       if (!noAssert) checkOffset(offset, 1, this.length);
       return this[offset];
     };
-    Buffer7.prototype.readUint16LE = Buffer7.prototype.readUInt16LE = function readUInt16LE(offset, noAssert) {
+    Buffer9.prototype.readUint16LE = Buffer9.prototype.readUInt16LE = function readUInt16LE(offset, noAssert) {
       offset = offset >>> 0;
       if (!noAssert) checkOffset(offset, 2, this.length);
       return this[offset] | this[offset + 1] << 8;
     };
-    Buffer7.prototype.readUint16BE = Buffer7.prototype.readUInt16BE = function readUInt16BE(offset, noAssert) {
+    Buffer9.prototype.readUint16BE = Buffer9.prototype.readUInt16BE = function readUInt16BE(offset, noAssert) {
       offset = offset >>> 0;
       if (!noAssert) checkOffset(offset, 2, this.length);
       return this[offset] << 8 | this[offset + 1];
     };
-    Buffer7.prototype.readUint32LE = Buffer7.prototype.readUInt32LE = function readUInt32LE(offset, noAssert) {
+    Buffer9.prototype.readUint32LE = Buffer9.prototype.readUInt32LE = function readUInt32LE(offset, noAssert) {
       offset = offset >>> 0;
       if (!noAssert) checkOffset(offset, 4, this.length);
       return (this[offset] | this[offset + 1] << 8 | this[offset + 2] << 16) + this[offset + 3] * 16777216;
     };
-    Buffer7.prototype.readUint32BE = Buffer7.prototype.readUInt32BE = function readUInt32BE(offset, noAssert) {
+    Buffer9.prototype.readUint32BE = Buffer9.prototype.readUInt32BE = function readUInt32BE(offset, noAssert) {
       offset = offset >>> 0;
       if (!noAssert) checkOffset(offset, 4, this.length);
       return this[offset] * 16777216 + (this[offset + 1] << 16 | this[offset + 2] << 8 | this[offset + 3]);
     };
-    Buffer7.prototype.readBigUInt64LE = defineBigIntMethod(function readBigUInt64LE(offset) {
+    Buffer9.prototype.readBigUInt64LE = defineBigIntMethod(function readBigUInt64LE(offset) {
       offset = offset >>> 0;
       validateNumber(offset, "offset");
       const first = this[offset];
@@ -1117,7 +1117,7 @@ var require_buffer = __commonJS({
       const hi = this[++offset] + this[++offset] * 2 ** 8 + this[++offset] * 2 ** 16 + last * 2 ** 24;
       return BigInt(lo) + (BigInt(hi) << BigInt(32));
     });
-    Buffer7.prototype.readBigUInt64BE = defineBigIntMethod(function readBigUInt64BE(offset) {
+    Buffer9.prototype.readBigUInt64BE = defineBigIntMethod(function readBigUInt64BE(offset) {
       offset = offset >>> 0;
       validateNumber(offset, "offset");
       const first = this[offset];
@@ -1129,7 +1129,7 @@ var require_buffer = __commonJS({
       const lo = this[++offset] * 2 ** 24 + this[++offset] * 2 ** 16 + this[++offset] * 2 ** 8 + last;
       return (BigInt(hi) << BigInt(32)) + BigInt(lo);
     });
-    Buffer7.prototype.readIntLE = function readIntLE(offset, byteLength2, noAssert) {
+    Buffer9.prototype.readIntLE = function readIntLE(offset, byteLength2, noAssert) {
       offset = offset >>> 0;
       byteLength2 = byteLength2 >>> 0;
       if (!noAssert) checkOffset(offset, byteLength2, this.length);
@@ -1143,7 +1143,7 @@ var require_buffer = __commonJS({
       if (val >= mul) val -= Math.pow(2, 8 * byteLength2);
       return val;
     };
-    Buffer7.prototype.readIntBE = function readIntBE(offset, byteLength2, noAssert) {
+    Buffer9.prototype.readIntBE = function readIntBE(offset, byteLength2, noAssert) {
       offset = offset >>> 0;
       byteLength2 = byteLength2 >>> 0;
       if (!noAssert) checkOffset(offset, byteLength2, this.length);
@@ -1157,35 +1157,35 @@ var require_buffer = __commonJS({
       if (val >= mul) val -= Math.pow(2, 8 * byteLength2);
       return val;
     };
-    Buffer7.prototype.readInt8 = function readInt8(offset, noAssert) {
+    Buffer9.prototype.readInt8 = function readInt8(offset, noAssert) {
       offset = offset >>> 0;
       if (!noAssert) checkOffset(offset, 1, this.length);
       if (!(this[offset] & 128)) return this[offset];
       return (255 - this[offset] + 1) * -1;
     };
-    Buffer7.prototype.readInt16LE = function readInt16LE(offset, noAssert) {
+    Buffer9.prototype.readInt16LE = function readInt16LE(offset, noAssert) {
       offset = offset >>> 0;
       if (!noAssert) checkOffset(offset, 2, this.length);
       const val = this[offset] | this[offset + 1] << 8;
       return val & 32768 ? val | 4294901760 : val;
     };
-    Buffer7.prototype.readInt16BE = function readInt16BE(offset, noAssert) {
+    Buffer9.prototype.readInt16BE = function readInt16BE(offset, noAssert) {
       offset = offset >>> 0;
       if (!noAssert) checkOffset(offset, 2, this.length);
       const val = this[offset + 1] | this[offset] << 8;
       return val & 32768 ? val | 4294901760 : val;
     };
-    Buffer7.prototype.readInt32LE = function readInt32LE(offset, noAssert) {
+    Buffer9.prototype.readInt32LE = function readInt32LE(offset, noAssert) {
       offset = offset >>> 0;
       if (!noAssert) checkOffset(offset, 4, this.length);
       return this[offset] | this[offset + 1] << 8 | this[offset + 2] << 16 | this[offset + 3] << 24;
     };
-    Buffer7.prototype.readInt32BE = function readInt32BE(offset, noAssert) {
+    Buffer9.prototype.readInt32BE = function readInt32BE(offset, noAssert) {
       offset = offset >>> 0;
       if (!noAssert) checkOffset(offset, 4, this.length);
       return this[offset] << 24 | this[offset + 1] << 16 | this[offset + 2] << 8 | this[offset + 3];
     };
-    Buffer7.prototype.readBigInt64LE = defineBigIntMethod(function readBigInt64LE(offset) {
+    Buffer9.prototype.readBigInt64LE = defineBigIntMethod(function readBigInt64LE(offset) {
       offset = offset >>> 0;
       validateNumber(offset, "offset");
       const first = this[offset];
@@ -1196,7 +1196,7 @@ var require_buffer = __commonJS({
       const val = this[offset + 4] + this[offset + 5] * 2 ** 8 + this[offset + 6] * 2 ** 16 + (last << 24);
       return (BigInt(val) << BigInt(32)) + BigInt(first + this[++offset] * 2 ** 8 + this[++offset] * 2 ** 16 + this[++offset] * 2 ** 24);
     });
-    Buffer7.prototype.readBigInt64BE = defineBigIntMethod(function readBigInt64BE(offset) {
+    Buffer9.prototype.readBigInt64BE = defineBigIntMethod(function readBigInt64BE(offset) {
       offset = offset >>> 0;
       validateNumber(offset, "offset");
       const first = this[offset];
@@ -1208,32 +1208,32 @@ var require_buffer = __commonJS({
       this[++offset] * 2 ** 16 + this[++offset] * 2 ** 8 + this[++offset];
       return (BigInt(val) << BigInt(32)) + BigInt(this[++offset] * 2 ** 24 + this[++offset] * 2 ** 16 + this[++offset] * 2 ** 8 + last);
     });
-    Buffer7.prototype.readFloatLE = function readFloatLE(offset, noAssert) {
+    Buffer9.prototype.readFloatLE = function readFloatLE(offset, noAssert) {
       offset = offset >>> 0;
       if (!noAssert) checkOffset(offset, 4, this.length);
       return ieee754.read(this, offset, true, 23, 4);
     };
-    Buffer7.prototype.readFloatBE = function readFloatBE(offset, noAssert) {
+    Buffer9.prototype.readFloatBE = function readFloatBE(offset, noAssert) {
       offset = offset >>> 0;
       if (!noAssert) checkOffset(offset, 4, this.length);
       return ieee754.read(this, offset, false, 23, 4);
     };
-    Buffer7.prototype.readDoubleLE = function readDoubleLE(offset, noAssert) {
+    Buffer9.prototype.readDoubleLE = function readDoubleLE(offset, noAssert) {
       offset = offset >>> 0;
       if (!noAssert) checkOffset(offset, 8, this.length);
       return ieee754.read(this, offset, true, 52, 8);
     };
-    Buffer7.prototype.readDoubleBE = function readDoubleBE(offset, noAssert) {
+    Buffer9.prototype.readDoubleBE = function readDoubleBE(offset, noAssert) {
       offset = offset >>> 0;
       if (!noAssert) checkOffset(offset, 8, this.length);
       return ieee754.read(this, offset, false, 52, 8);
     };
     function checkInt(buf, value, offset, ext, max, min) {
-      if (!Buffer7.isBuffer(buf)) throw new TypeError('"buffer" argument must be a Buffer instance');
+      if (!Buffer9.isBuffer(buf)) throw new TypeError('"buffer" argument must be a Buffer instance');
       if (value > max || value < min) throw new RangeError('"value" argument is out of bounds');
       if (offset + ext > buf.length) throw new RangeError("Index out of range");
     }
-    Buffer7.prototype.writeUintLE = Buffer7.prototype.writeUIntLE = function writeUIntLE(value, offset, byteLength2, noAssert) {
+    Buffer9.prototype.writeUintLE = Buffer9.prototype.writeUIntLE = function writeUIntLE(value, offset, byteLength2, noAssert) {
       value = +value;
       offset = offset >>> 0;
       byteLength2 = byteLength2 >>> 0;
@@ -1249,7 +1249,7 @@ var require_buffer = __commonJS({
       }
       return offset + byteLength2;
     };
-    Buffer7.prototype.writeUintBE = Buffer7.prototype.writeUIntBE = function writeUIntBE(value, offset, byteLength2, noAssert) {
+    Buffer9.prototype.writeUintBE = Buffer9.prototype.writeUIntBE = function writeUIntBE(value, offset, byteLength2, noAssert) {
       value = +value;
       offset = offset >>> 0;
       byteLength2 = byteLength2 >>> 0;
@@ -1265,14 +1265,14 @@ var require_buffer = __commonJS({
       }
       return offset + byteLength2;
     };
-    Buffer7.prototype.writeUint8 = Buffer7.prototype.writeUInt8 = function writeUInt8(value, offset, noAssert) {
+    Buffer9.prototype.writeUint8 = Buffer9.prototype.writeUInt8 = function writeUInt8(value, offset, noAssert) {
       value = +value;
       offset = offset >>> 0;
       if (!noAssert) checkInt(this, value, offset, 1, 255, 0);
       this[offset] = value & 255;
       return offset + 1;
     };
-    Buffer7.prototype.writeUint16LE = Buffer7.prototype.writeUInt16LE = function writeUInt16LE(value, offset, noAssert) {
+    Buffer9.prototype.writeUint16LE = Buffer9.prototype.writeUInt16LE = function writeUInt16LE(value, offset, noAssert) {
       value = +value;
       offset = offset >>> 0;
       if (!noAssert) checkInt(this, value, offset, 2, 65535, 0);
@@ -1280,7 +1280,7 @@ var require_buffer = __commonJS({
       this[offset + 1] = value >>> 8;
       return offset + 2;
     };
-    Buffer7.prototype.writeUint16BE = Buffer7.prototype.writeUInt16BE = function writeUInt16BE(value, offset, noAssert) {
+    Buffer9.prototype.writeUint16BE = Buffer9.prototype.writeUInt16BE = function writeUInt16BE(value, offset, noAssert) {
       value = +value;
       offset = offset >>> 0;
       if (!noAssert) checkInt(this, value, offset, 2, 65535, 0);
@@ -1288,7 +1288,7 @@ var require_buffer = __commonJS({
       this[offset + 1] = value & 255;
       return offset + 2;
     };
-    Buffer7.prototype.writeUint32LE = Buffer7.prototype.writeUInt32LE = function writeUInt32LE(value, offset, noAssert) {
+    Buffer9.prototype.writeUint32LE = Buffer9.prototype.writeUInt32LE = function writeUInt32LE(value, offset, noAssert) {
       value = +value;
       offset = offset >>> 0;
       if (!noAssert) checkInt(this, value, offset, 4, 4294967295, 0);
@@ -1298,7 +1298,7 @@ var require_buffer = __commonJS({
       this[offset] = value & 255;
       return offset + 4;
     };
-    Buffer7.prototype.writeUint32BE = Buffer7.prototype.writeUInt32BE = function writeUInt32BE(value, offset, noAssert) {
+    Buffer9.prototype.writeUint32BE = Buffer9.prototype.writeUInt32BE = function writeUInt32BE(value, offset, noAssert) {
       value = +value;
       offset = offset >>> 0;
       if (!noAssert) checkInt(this, value, offset, 4, 4294967295, 0);
@@ -1348,13 +1348,13 @@ var require_buffer = __commonJS({
       buf[offset] = hi;
       return offset + 8;
     }
-    Buffer7.prototype.writeBigUInt64LE = defineBigIntMethod(function writeBigUInt64LE(value, offset = 0) {
+    Buffer9.prototype.writeBigUInt64LE = defineBigIntMethod(function writeBigUInt64LE(value, offset = 0) {
       return wrtBigUInt64LE(this, value, offset, BigInt(0), BigInt("0xffffffffffffffff"));
     });
-    Buffer7.prototype.writeBigUInt64BE = defineBigIntMethod(function writeBigUInt64BE(value, offset = 0) {
+    Buffer9.prototype.writeBigUInt64BE = defineBigIntMethod(function writeBigUInt64BE(value, offset = 0) {
       return wrtBigUInt64BE(this, value, offset, BigInt(0), BigInt("0xffffffffffffffff"));
     });
-    Buffer7.prototype.writeIntLE = function writeIntLE(value, offset, byteLength2, noAssert) {
+    Buffer9.prototype.writeIntLE = function writeIntLE(value, offset, byteLength2, noAssert) {
       value = +value;
       offset = offset >>> 0;
       if (!noAssert) {
@@ -1373,7 +1373,7 @@ var require_buffer = __commonJS({
       }
       return offset + byteLength2;
     };
-    Buffer7.prototype.writeIntBE = function writeIntBE(value, offset, byteLength2, noAssert) {
+    Buffer9.prototype.writeIntBE = function writeIntBE(value, offset, byteLength2, noAssert) {
       value = +value;
       offset = offset >>> 0;
       if (!noAssert) {
@@ -1392,7 +1392,7 @@ var require_buffer = __commonJS({
       }
       return offset + byteLength2;
     };
-    Buffer7.prototype.writeInt8 = function writeInt8(value, offset, noAssert) {
+    Buffer9.prototype.writeInt8 = function writeInt8(value, offset, noAssert) {
       value = +value;
       offset = offset >>> 0;
       if (!noAssert) checkInt(this, value, offset, 1, 127, -128);
@@ -1400,7 +1400,7 @@ var require_buffer = __commonJS({
       this[offset] = value & 255;
       return offset + 1;
     };
-    Buffer7.prototype.writeInt16LE = function writeInt16LE(value, offset, noAssert) {
+    Buffer9.prototype.writeInt16LE = function writeInt16LE(value, offset, noAssert) {
       value = +value;
       offset = offset >>> 0;
       if (!noAssert) checkInt(this, value, offset, 2, 32767, -32768);
@@ -1408,7 +1408,7 @@ var require_buffer = __commonJS({
       this[offset + 1] = value >>> 8;
       return offset + 2;
     };
-    Buffer7.prototype.writeInt16BE = function writeInt16BE(value, offset, noAssert) {
+    Buffer9.prototype.writeInt16BE = function writeInt16BE(value, offset, noAssert) {
       value = +value;
       offset = offset >>> 0;
       if (!noAssert) checkInt(this, value, offset, 2, 32767, -32768);
@@ -1416,7 +1416,7 @@ var require_buffer = __commonJS({
       this[offset + 1] = value & 255;
       return offset + 2;
     };
-    Buffer7.prototype.writeInt32LE = function writeInt32LE(value, offset, noAssert) {
+    Buffer9.prototype.writeInt32LE = function writeInt32LE(value, offset, noAssert) {
       value = +value;
       offset = offset >>> 0;
       if (!noAssert) checkInt(this, value, offset, 4, 2147483647, -2147483648);
@@ -1426,7 +1426,7 @@ var require_buffer = __commonJS({
       this[offset + 3] = value >>> 24;
       return offset + 4;
     };
-    Buffer7.prototype.writeInt32BE = function writeInt32BE(value, offset, noAssert) {
+    Buffer9.prototype.writeInt32BE = function writeInt32BE(value, offset, noAssert) {
       value = +value;
       offset = offset >>> 0;
       if (!noAssert) checkInt(this, value, offset, 4, 2147483647, -2147483648);
@@ -1437,10 +1437,10 @@ var require_buffer = __commonJS({
       this[offset + 3] = value & 255;
       return offset + 4;
     };
-    Buffer7.prototype.writeBigInt64LE = defineBigIntMethod(function writeBigInt64LE(value, offset = 0) {
+    Buffer9.prototype.writeBigInt64LE = defineBigIntMethod(function writeBigInt64LE(value, offset = 0) {
       return wrtBigUInt64LE(this, value, offset, -BigInt("0x8000000000000000"), BigInt("0x7fffffffffffffff"));
     });
-    Buffer7.prototype.writeBigInt64BE = defineBigIntMethod(function writeBigInt64BE(value, offset = 0) {
+    Buffer9.prototype.writeBigInt64BE = defineBigIntMethod(function writeBigInt64BE(value, offset = 0) {
       return wrtBigUInt64BE(this, value, offset, -BigInt("0x8000000000000000"), BigInt("0x7fffffffffffffff"));
     });
     function checkIEEE754(buf, value, offset, ext, max, min) {
@@ -1456,10 +1456,10 @@ var require_buffer = __commonJS({
       ieee754.write(buf, value, offset, littleEndian, 23, 4);
       return offset + 4;
     }
-    Buffer7.prototype.writeFloatLE = function writeFloatLE(value, offset, noAssert) {
+    Buffer9.prototype.writeFloatLE = function writeFloatLE(value, offset, noAssert) {
       return writeFloat(this, value, offset, true, noAssert);
     };
-    Buffer7.prototype.writeFloatBE = function writeFloatBE(value, offset, noAssert) {
+    Buffer9.prototype.writeFloatBE = function writeFloatBE(value, offset, noAssert) {
       return writeFloat(this, value, offset, false, noAssert);
     };
     function writeDouble(buf, value, offset, littleEndian, noAssert) {
@@ -1471,14 +1471,14 @@ var require_buffer = __commonJS({
       ieee754.write(buf, value, offset, littleEndian, 52, 8);
       return offset + 8;
     }
-    Buffer7.prototype.writeDoubleLE = function writeDoubleLE(value, offset, noAssert) {
+    Buffer9.prototype.writeDoubleLE = function writeDoubleLE(value, offset, noAssert) {
       return writeDouble(this, value, offset, true, noAssert);
     };
-    Buffer7.prototype.writeDoubleBE = function writeDoubleBE(value, offset, noAssert) {
+    Buffer9.prototype.writeDoubleBE = function writeDoubleBE(value, offset, noAssert) {
       return writeDouble(this, value, offset, false, noAssert);
     };
-    Buffer7.prototype.copy = function copy(target, targetStart, start, end) {
-      if (!Buffer7.isBuffer(target)) throw new TypeError("argument should be a Buffer");
+    Buffer9.prototype.copy = function copy(target, targetStart, start, end) {
+      if (!Buffer9.isBuffer(target)) throw new TypeError("argument should be a Buffer");
       if (!start) start = 0;
       if (!end && end !== 0) end = this.length;
       if (targetStart >= target.length) targetStart = target.length;
@@ -1507,7 +1507,7 @@ var require_buffer = __commonJS({
       }
       return len;
     };
-    Buffer7.prototype.fill = function fill(val, start, end, encoding) {
+    Buffer9.prototype.fill = function fill(val, start, end, encoding) {
       if (typeof val === "string") {
         if (typeof start === "string") {
           encoding = start;
@@ -1520,7 +1520,7 @@ var require_buffer = __commonJS({
         if (encoding !== void 0 && typeof encoding !== "string") {
           throw new TypeError("encoding must be a string");
         }
-        if (typeof encoding === "string" && !Buffer7.isEncoding(encoding)) {
+        if (typeof encoding === "string" && !Buffer9.isEncoding(encoding)) {
           throw new TypeError("Unknown encoding: " + encoding);
         }
         if (val.length === 1) {
@@ -1549,7 +1549,7 @@ var require_buffer = __commonJS({
           this[i] = val;
         }
       } else {
-        const bytes = Buffer7.isBuffer(val) ? val : Buffer7.from(val, encoding);
+        const bytes = Buffer9.isBuffer(val) ? val : Buffer9.from(val, encoding);
         const len = bytes.length;
         if (len === 0) {
           throw new TypeError('The value "' + val + '" is invalid for argument "value"');
@@ -2077,6 +2077,10 @@ function normalizeXhttpIntegerValue(value, { allowNegative = true } = {}) {
     return void 0;
   }
   return parsedInteger;
+}
+function normalizeXhttpReceiveWindow(value) {
+  const bytes = normalizeXhttpIntegerValue(value, { allowNegative: false });
+  return bytes != null && bytes <= 2147483647 ? bytes : void 0;
 }
 
 // src/vendors/Sub-Store/backend/src/core/proxy-utils/surge-xhttp.js
@@ -2948,7 +2952,160 @@ function getParser() {
 }
 
 // src/vendors/Sub-Store/backend/src/core/proxy-utils/parsers/peggy/loon.js
+var import_buffer = __toESM(require_buffer());
 import peggy2 from "peggy";
+
+// src/vendors/Sub-Store/backend/src/core/proxy-utils/transport-path.js
+function decodeQueryComponent(value) {
+  try {
+    return decodeURIComponent(`${value}`.replace(/\+/g, "%20"));
+  } catch (e) {
+    return value;
+  }
+}
+function splitQueryPart(part) {
+  const separatorIndex = part.indexOf("=");
+  if (separatorIndex === -1) {
+    return {
+      key: decodeQueryComponent(part),
+      value: ""
+    };
+  }
+  return {
+    key: decodeQueryComponent(part.slice(0, separatorIndex)),
+    value: decodeQueryComponent(part.slice(separatorIndex + 1))
+  };
+}
+function parseSafeIntegerValue(value) {
+  if (!/^\d+$/.test(`${value}`)) return null;
+  const parsed = parseInt(`${value}`, 10);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+function extractPathQueryParam(rawPath, paramName) {
+  const path = rawPath == null ? "" : `${rawPath}`;
+  const queryIndex = path.indexOf("?");
+  if (queryIndex === -1) {
+    return {
+      path,
+      value: ""
+    };
+  }
+  const basePath = path.slice(0, queryIndex);
+  const query = path.slice(queryIndex + 1);
+  const keptParts = [];
+  let value = "";
+  for (const part of query.split("&")) {
+    if (part === "") continue;
+    const parsed = splitQueryPart(part);
+    if (parsed.key === paramName) {
+      if (value === "" && parsed.value !== "") {
+        value = parsed.value;
+      }
+      continue;
+    }
+    keptParts.push(part);
+  }
+  return {
+    path: keptParts.length > 0 ? `${basePath}?${keptParts.join("&")}` : basePath,
+    value
+  };
+}
+function getPathQueryParam(rawPath, paramName) {
+  const path = rawPath == null ? "" : `${rawPath}`;
+  const queryIndex = path.indexOf("?");
+  if (queryIndex === -1) return "";
+  const query = path.slice(queryIndex + 1);
+  for (const part of query.split("&")) {
+    if (part === "") continue;
+    const parsed = splitQueryPart(part);
+    if (parsed.key === paramName && parsed.value !== "") {
+      return parsed.value;
+    }
+  }
+  return "";
+}
+function getSafeIntegerPathQueryParam(rawPath, paramName) {
+  const value = getPathQueryParam(rawPath, paramName);
+  const parsed = parseSafeIntegerValue(value);
+  if (parsed == null) {
+    return {
+      value: "",
+      parsed: null
+    };
+  }
+  return {
+    value,
+    parsed
+  };
+}
+function appendPathQueryParam(path, paramName, value) {
+  const separator = path.includes("?") ? path.endsWith("?") || path.endsWith("&") ? "" : "&" : "?";
+  return `${path}${separator}${encodeURIComponent(
+    paramName
+  )}=${encodeURIComponent(`${value}`)}`;
+}
+function setPathQueryParam(rawPath, paramName, value) {
+  const path = rawPath == null || rawPath === "" ? "/" : `${rawPath}`;
+  const { path: pathWithoutParam } = extractPathQueryParam(path, paramName);
+  return appendPathQueryParam(pathWithoutParam, paramName, value);
+}
+function normalizeWebSocketEarlyDataPath(wsOpts) {
+  const networkPath = wsOpts?.path;
+  if (!wsOpts) return;
+  const { value: ed, parsed: maxEarlyData } = getSafeIntegerPathQueryParam(
+    networkPath,
+    "ed"
+  );
+  if (wsOpts["v2ray-http-upgrade"]) {
+    if (ed !== "") {
+      wsOpts.path = extractPathQueryParam(networkPath, "ed").path;
+      wsOpts["v2ray-http-upgrade-fast-open"] = true;
+      if (wsOpts["_v2ray-http-upgrade-ed"] == null || `${wsOpts["_v2ray-http-upgrade-ed"]}` === "") {
+        wsOpts["_v2ray-http-upgrade-ed"] = ed;
+      }
+    }
+    delete wsOpts["early-data-header-name"];
+    delete wsOpts["max-early-data"];
+    return;
+  }
+  if (ed === "") return;
+  wsOpts.path = extractPathQueryParam(networkPath, "ed").path;
+  if (wsOpts["early-data-header-name"] == null) {
+    wsOpts["early-data-header-name"] = "Sec-WebSocket-Protocol";
+  }
+  if (wsOpts["max-early-data"] == null) {
+    wsOpts["max-early-data"] = maxEarlyData;
+  }
+}
+function deleteHttpUpgradeEarlyDataMetadata(wsOpts) {
+  if (!wsOpts) return;
+  delete wsOpts["_v2ray-http-upgrade-ed"];
+}
+
+// src/vendors/Sub-Store/backend/src/core/proxy-utils/loon-grpc.js
+var LOON_TROJAN_GRPC_H2C = /* @__PURE__ */ Symbol("Loon Trojan gRPC h2c");
+function getLoonGrpcSettings(proxy, alpn, muxMaxStreams = proxy._loon_grpc_mux_max_streams) {
+  const mode = proxy["grpc-opts"]?.["_grpc-type"];
+  if (mode != null && !["gun", "multi"].includes(mode)) {
+    throw new Error("Loon grpc-mode must be gun or multi");
+  }
+  if (alpn && alpn !== "h2") {
+    throw new Error("Loon gRPC alpn must be h2");
+  }
+  const reality = proxy["reality-opts"];
+  const tls = proxy.tls ?? (Boolean(reality) || proxy.type === "trojan");
+  if (reality && (!isNotBlank(reality["public-key"]) || !isNotBlank(proxy.sni) || ![true, "true"].includes(tls))) {
+    throw new Error("Loon gRPC REALITY requires a public-key, sni and TLS");
+  }
+  let maxStreams;
+  if (muxMaxStreams != null) {
+    maxStreams = parseSafeIntegerValue(muxMaxStreams);
+    if (maxStreams == null || maxStreams < 1 || maxStreams > 16) {
+      throw new Error("Loon grpc-mux-max-streams must be 1\u201316");
+    }
+  }
+  return { tls, maxStreams };
+}
 
 // src/vendors/Sub-Store/backend/src/core/proxy-utils/loon-xhttp.js
 import _2 from "lodash";
@@ -3113,6 +3270,24 @@ var grammars2 = String.raw`
             proxy.network = "http";
             $set(proxy, "http-opts.path", transport.path);
             $set(proxy, "http-opts.headers.Host", transport.host);
+        } else if (transport.type === "grpc") {
+            if (proxy.type === "vmess" && proxy.alterId !== 0) {
+                throw new Error("VMess gRPC requires AEAD");
+            }
+            proxy.network = "grpc";
+            proxy.udp ??= false;
+            const { "service-name": serviceName, mode, host } = transport;
+            if (serviceName != null) $set(proxy, "grpc-opts.grpc-service-name", serviceName);
+            if (mode != null) $set(proxy, "grpc-opts._grpc-type", mode);
+            if (host != null) $set(proxy, "grpc-opts._grpc-authority", host);
+            const { tls, maxStreams } = options.getLoonGrpcSettings(
+                proxy, proxy.alpn?.join(","), transport["mux-max-streams"]
+            );
+            proxy.tls = tls;
+            if (proxy.type === "trojan" && tls === false) {
+                proxy[options.LOON_TROJAN_GRPC_H2C] = true;
+            }
+            if (maxStreams != null) proxy._loon_grpc_mux_max_streams = maxStreams;
         } else if (transport.type === "xhttp") {
             if (proxy.type === "vmess" && proxy.alterId !== 0) {
                 throw new Error("VMess XHTTP requires AEAD");
@@ -3189,13 +3364,13 @@ shadowsocks = tag equals "shadowsocks"i address method password (obfs_typev obfs
     }
     handleShadowTLS();
 }
-vmess = tag equals "vmess"i address vmess_method uuid (xhttp_transport/transport/transport_host/transport_path/xhttp_option/over_tls/tls_name/sni/tls_verification/tls_cert_sha256/tls_pubkey_sha256/tls_profile/alpn/vmess_alterId/fast_open/udp_relay/ip_mode/public_key/short_id/block_quic/others)* {
+vmess = tag equals "vmess"i address vmess_method uuid (grpc_transport/xhttp_transport/transport/transport_host/transport_path/grpc_option/xhttp_option/over_tls/tls_name/sni/tls_verification/tls_cert_sha256/tls_pubkey_sha256/tls_profile/alpn/vmess_alterId/fast_open/udp_relay/ip_mode/public_key/short_id/block_quic/others)* {
     proxy.type = "vmess";
     proxy.cipher = proxy.cipher || "auto";
     proxy.alterId = proxy.alterId || 0;
     handleTransport();
 }
-vless = tag equals "vless"i address uuid (xhttp_transport/transport/transport_host/transport_path/xhttp_option/over_tls/tls_name/sni/tls_verification/tls_cert_sha256/tls_pubkey_sha256/tls_profile/alpn/fast_open/udp_relay/ip_mode/flow/vless_encryption/public_key/short_id/block_quic/others)* {
+vless = tag equals "vless"i address uuid (grpc_transport/xhttp_transport/transport/transport_host/transport_path/grpc_option/xhttp_option/over_tls/tls_name/sni/tls_verification/tls_cert_sha256/tls_pubkey_sha256/tls_profile/alpn/fast_open/udp_relay/ip_mode/flow/vless_encryption/public_key/short_id/block_quic/others)* {
     proxy.type = "vless";
     const { mode, rtt, padding, "public-keys": publicKeys } = vlessEncryption;
     if (mode && mode !== "none") {
@@ -3204,7 +3379,7 @@ vless = tag equals "vless"i address uuid (xhttp_transport/transport/transport_ho
     }
     handleTransport();
 }
-trojan = tag equals "trojan"i address password (xhttp_transport/transport/transport_host/transport_path/xhttp_option/over_tls/tls_name/sni/tls_verification/tls_cert_sha256/tls_pubkey_sha256/tls_profile/alpn/fast_open/udp_relay/ip_mode/public_key/short_id/block_quic/others)* {
+trojan = tag equals "trojan"i address password (grpc_transport/xhttp_transport/transport/transport_host/transport_path/grpc_option/xhttp_option/over_tls/tls_name/sni/tls_verification/tls_cert_sha256/tls_pubkey_sha256/tls_profile/alpn/fast_open/udp_relay/ip_mode/public_key/short_id/block_quic/others)* {
     proxy.type = "trojan";
     handleTransport();
 }
@@ -3212,7 +3387,7 @@ anytls = tag equals "anytls"i address password (transport/transport_host/transpo
     proxy.type = "anytls";
     handleTransport();
 }
-hysteria2 = tag equals "hysteria2"i address password (tls_name/sni/tls_verification/tls_cert_sha256/tls_pubkey_sha256/tls_profile/alpn/udp_relay/fast_open/download_bandwidth/server_ports/hop_interval/salamander_password/ecn/ip_mode/block_quic/others)* {
+hysteria2 = tag equals "hysteria2"i address password (tls_name/sni/tls_verification/tls_cert_sha256/tls_pubkey_sha256/tls_profile/alpn/udp_relay/fast_open/download_bandwidth/server_ports/hop_interval/hysteria2_obfs_password/ecn/ip_mode/block_quic/others)* {
     proxy.type = "hysteria2";
 }
 https = tag equals "https"i address (username password)? (tls_name/sni/tls_verification/tls_cert_sha256/tls_pubkey_sha256/tls_profile/alpn/fast_open/udp_relay/ip_mode/block_quic/others)* {
@@ -3239,7 +3414,7 @@ snell = tag equals ("snell"i/"opensnell"i) address snell_positional_psk? (snell_
         proxy["obfs-opts"] = { mode: obfs.type, host: obfs.host, path: obfs.path };
     }
 }
-mieru = tag equals "mieru"i address comma user:option_value comma pass:option_value (udp_relay/ip_mode/block_quic/others)* {
+mieru = tag equals "mieru"i address comma user:option_value comma pass:option_value (udp_relay/ip_mode/block_quic/mieru_traffic_pattern/others)* {
     proxy.type = "mieru";
     proxy.transport = "TCP";
     proxy.username = user;
@@ -3347,6 +3522,11 @@ transport = comma "transport" equals type:("tcp"/"ws"/"http") { transport.type =
 transport_host = comma "host" equals value:option_value { transport.host = value; }
 transport_path = comma "path" equals value:option_value { transport.path = value; }
 
+grpc_transport = comma "transport" equals "grpc" { transport.type = "grpc"; }
+grpc_option = comma "grpc-" key:("service-name"/"mode"/"mux-max-streams") equals value:option_value {
+    transport[key] = value;
+}
+
 xhttp_transport = comma "transport" equals "xhttp" { transport.type = "xhttp"; }
 xhttp_option = comma "xhttp-" key:$[a-z0-9-]+ equals value:option_value {
     options.setLoonXhttpOption(xhttpOpts, key, value);
@@ -3397,7 +3577,18 @@ ecn = comma "ecn" equals flag:bool { proxy.ecn = flag; }
 download_bandwidth = comma "download-bandwidth" equals match:[^,]+ { proxy.down = match.join(""); }
 server_ports = comma "server-ports" equals '"' match:$[^"]+ '"' { proxy.ports = match.trim().replace(/\s*-\s*/g, "-").replace(/\s*,\s*/g, ","); }
 hop_interval = comma "hop-interval" equals match:$[0-9]+ { proxy["hop-interval"] = parseInt(match, 10); }
-salamander_password = comma "salamander-password" equals match:[^,]+ { proxy['obfs-password'] = match.join(""); proxy.obfs = 'salamander'; }
+hysteria2_obfs_password = comma key:("gecko-password-base64"/"gecko-password"/"salamander-password") equals value:option_value {
+    if (obfs.passwordKey && obfs.passwordKey !== key) {
+        throw new Error("Loon Hysteria 2 obfuscation password options are mutually exclusive");
+    }
+    obfs.passwordKey = key;
+    proxy.obfs = key === "salamander-password" ? "salamander" : "gecko";
+    proxy["obfs-password"] = key === "gecko-password-base64" ? options.decodeGeckoPassword(value) : value;
+}
+
+mieru_traffic_pattern = comma "traffic-pattern" equals value:option_value {
+    if (value) proxy["traffic-pattern"] = value;
+}
 
 block_quic = comma "block-quic" equals flag:bool { if(flag) proxy["block-quic"] = "on"; else proxy["block-quic"] = "off"; }
 
@@ -3424,25 +3615,38 @@ _ = [ \r\t]*
 bool = b:("true"/"false") { return b === "true" }
 others = server_dns / (comma [^=,]+ equals [^=,]+)
 `;
+function decodeGeckoPassword(value) {
+  const bytes = import_buffer.Buffer.from(value, "base64");
+  const password = bytes.toString("utf8");
+  if (bytes.toString("base64") !== value || !bytes.equals(import_buffer.Buffer.from(password, "utf8"))) {
+    throw new Error("Invalid Loon Hysteria 2 gecko-password-base64");
+  }
+  return password;
+}
 var parser2;
 function getParser2() {
   if (!parser2) {
     const generated = peggy2.generate(grammars2);
     parser2 = {
-      parse: (input) => generated.parse(input, { setLoonXhttpOption })
+      parse: (input) => generated.parse(input, {
+        getLoonGrpcSettings,
+        LOON_TROJAN_GRPC_H2C,
+        setLoonXhttpOption,
+        decodeGeckoPassword
+      })
     };
   }
   return parser2;
 }
 
 // src/vendors/Sub-Store/backend/src/core/proxy-utils/parsers/peggy/qx.js
-var import_buffer = __toESM(require_buffer());
+var import_buffer2 = __toESM(require_buffer());
 import peggy3 from "peggy";
 function decodeQxAlpn(raw) {
   if (typeof raw !== "string") return void 0;
   const hex = raw.trim().replace(/:/g, "");
   if (!hex || hex.length % 2 || /[^0-9a-f]/i.test(hex)) return void 0;
-  const bytes = import_buffer.Buffer.from(hex, "hex");
+  const bytes = import_buffer2.Buffer.from(hex, "hex");
   const alpn = [];
   for (let offset = 0; offset < bytes.length; ) {
     const length = bytes[offset++];
@@ -3762,7 +3966,7 @@ function getParser3() {
       parse(input, options) {
         const proxy = generated.parse(input, {
           ...options,
-          byteLength: import_buffer.Buffer.byteLength
+          byteLength: import_buffer2.Buffer.byteLength
         });
         const alpn = decodeQxAlpn(proxy["tls-alpn"]);
         if (alpn) proxy.alpn = alpn;
@@ -3771,133 +3975,6 @@ function getParser3() {
     };
   }
   return parser3;
-}
-
-// src/vendors/Sub-Store/backend/src/core/proxy-utils/transport-path.js
-function decodeQueryComponent(value) {
-  try {
-    return decodeURIComponent(`${value}`.replace(/\+/g, "%20"));
-  } catch (e) {
-    return value;
-  }
-}
-function splitQueryPart(part) {
-  const separatorIndex = part.indexOf("=");
-  if (separatorIndex === -1) {
-    return {
-      key: decodeQueryComponent(part),
-      value: ""
-    };
-  }
-  return {
-    key: decodeQueryComponent(part.slice(0, separatorIndex)),
-    value: decodeQueryComponent(part.slice(separatorIndex + 1))
-  };
-}
-function parseSafeIntegerValue(value) {
-  if (!/^\d+$/.test(`${value}`)) return null;
-  const parsed = parseInt(`${value}`, 10);
-  return Number.isSafeInteger(parsed) ? parsed : null;
-}
-function extractPathQueryParam(rawPath, paramName) {
-  const path = rawPath == null ? "" : `${rawPath}`;
-  const queryIndex = path.indexOf("?");
-  if (queryIndex === -1) {
-    return {
-      path,
-      value: ""
-    };
-  }
-  const basePath = path.slice(0, queryIndex);
-  const query = path.slice(queryIndex + 1);
-  const keptParts = [];
-  let value = "";
-  for (const part of query.split("&")) {
-    if (part === "") continue;
-    const parsed = splitQueryPart(part);
-    if (parsed.key === paramName) {
-      if (value === "" && parsed.value !== "") {
-        value = parsed.value;
-      }
-      continue;
-    }
-    keptParts.push(part);
-  }
-  return {
-    path: keptParts.length > 0 ? `${basePath}?${keptParts.join("&")}` : basePath,
-    value
-  };
-}
-function getPathQueryParam(rawPath, paramName) {
-  const path = rawPath == null ? "" : `${rawPath}`;
-  const queryIndex = path.indexOf("?");
-  if (queryIndex === -1) return "";
-  const query = path.slice(queryIndex + 1);
-  for (const part of query.split("&")) {
-    if (part === "") continue;
-    const parsed = splitQueryPart(part);
-    if (parsed.key === paramName && parsed.value !== "") {
-      return parsed.value;
-    }
-  }
-  return "";
-}
-function getSafeIntegerPathQueryParam(rawPath, paramName) {
-  const value = getPathQueryParam(rawPath, paramName);
-  const parsed = parseSafeIntegerValue(value);
-  if (parsed == null) {
-    return {
-      value: "",
-      parsed: null
-    };
-  }
-  return {
-    value,
-    parsed
-  };
-}
-function appendPathQueryParam(path, paramName, value) {
-  const separator = path.includes("?") ? path.endsWith("?") || path.endsWith("&") ? "" : "&" : "?";
-  return `${path}${separator}${encodeURIComponent(
-    paramName
-  )}=${encodeURIComponent(`${value}`)}`;
-}
-function setPathQueryParam(rawPath, paramName, value) {
-  const path = rawPath == null || rawPath === "" ? "/" : `${rawPath}`;
-  const { path: pathWithoutParam } = extractPathQueryParam(path, paramName);
-  return appendPathQueryParam(pathWithoutParam, paramName, value);
-}
-function normalizeWebSocketEarlyDataPath(wsOpts) {
-  const networkPath = wsOpts?.path;
-  if (!wsOpts) return;
-  const { value: ed, parsed: maxEarlyData } = getSafeIntegerPathQueryParam(
-    networkPath,
-    "ed"
-  );
-  if (wsOpts["v2ray-http-upgrade"]) {
-    if (ed !== "") {
-      wsOpts.path = extractPathQueryParam(networkPath, "ed").path;
-      wsOpts["v2ray-http-upgrade-fast-open"] = true;
-      if (wsOpts["_v2ray-http-upgrade-ed"] == null || `${wsOpts["_v2ray-http-upgrade-ed"]}` === "") {
-        wsOpts["_v2ray-http-upgrade-ed"] = ed;
-      }
-    }
-    delete wsOpts["early-data-header-name"];
-    delete wsOpts["max-early-data"];
-    return;
-  }
-  if (ed === "") return;
-  wsOpts.path = extractPathQueryParam(networkPath, "ed").path;
-  if (wsOpts["early-data-header-name"] == null) {
-    wsOpts["early-data-header-name"] = "Sec-WebSocket-Protocol";
-  }
-  if (wsOpts["max-early-data"] == null) {
-    wsOpts["max-early-data"] = maxEarlyData;
-  }
-}
-function deleteHttpUpgradeEarlyDataMetadata(wsOpts) {
-  if (!wsOpts) return;
-  delete wsOpts["_v2ray-http-upgrade-ed"];
 }
 
 // src/vendors/Sub-Store/backend/src/core/proxy-utils/parsers/peggy/trojan-uri.js
@@ -5187,6 +5264,15 @@ function URI_VLESS() {
               );
             }
             break;
+          case "maxReceiveBufferPerStream":
+            if (normalizeXhttpReceiveWindow(value) == null) {
+              setUnsupportedXhttpField(
+                unsupportedExtra,
+                key,
+                value
+              );
+            }
+            break;
           case "sessionIDLength":
             if (normalizeXhttpStrictPositiveRangeString(value) == null) {
               setUnsupportedXhttpField(
@@ -5580,6 +5666,12 @@ function URI_VLESS() {
       );
       if (scMinPostsIntervalMs != null) {
         target["sc-min-posts-interval-ms"] = scMinPostsIntervalMs;
+      }
+      const receiveWindow = normalizeXhttpReceiveWindow(
+        extra.maxReceiveBufferPerStream
+      );
+      if (receiveWindow != null) {
+        target["max-receive-buffer-per-stream"] = receiveWindow;
       }
       const reuseSettings = mapXmuxToReuseSettings(extra.xmux);
       if (reuseSettings) {
@@ -6866,7 +6958,7 @@ function Surge_WireGuard() {
 function Surge_Hysteria2() {
   const name = "Surge Hysteria2 Parser";
   const test = (line) => {
-    return /^.*=\s*hysteria2/.test(line.split(",")[0]);
+    return /^.*=\s*hysteria2/.test(line.split(",")[0]) && !/^[^=,]*=\s*hysteria2\s*,[^,]*,[^,]*,\s*"/.test(line);
   };
   const parse2 = (line) => getParser().parse(line);
   return { name, test, parse: parse2 };
@@ -7212,6 +7304,9 @@ function supportsVlessTransportSecurity(proxy) {
   if (!flow) return true;
   const encrypted = isNotBlank(encryption) && encryption.trim() !== "none";
   return encrypted || secure && !["ws", "xhttp"].includes(network);
+}
+function isTrojanGrpcH2c(proxy) {
+  return proxy.type === "trojan" && proxy.network === "grpc" && proxy.tls === false && !proxy["reality-opts"];
 }
 function supportsTrustTunnelClientRandomAuth(proxy, targetPlatform6) {
   if (proxy.type !== "trusttunnel" || !isPresent2(proxy, "client-random-auth-key") || ["surge", "surgemac", "json"].includes(targetPlatform6.toLowerCase())) {
@@ -8132,7 +8227,7 @@ function handleTransport(result, proxy, includeUnsupportedProxy) {
 import { Base64 as Base643 } from "js-base64";
 
 // src/vendors/Sub-Store/backend/src/core/proxy-utils/producers/clashmeta.js
-var import_buffer2 = __toESM(require_buffer());
+var import_buffer3 = __toESM(require_buffer());
 var ipVersions2 = {
   dual: "dual",
   "v4-only": "ipv4",
@@ -8168,6 +8263,12 @@ function ClashMeta_Producer() {
         return false;
       }
       if (opts["include-unsupported-proxy"]) return true;
+      if (isTrojanGrpcH2c(proxy)) {
+        app_default.error(
+          `mihomo does not support Trojan gRPC over h2c. Proxy ${proxy.name} has been filtered.`
+        );
+        return false;
+      }
       if (proxy.type === "h2-connect") {
         app_default.error(
           `mihomo does not support HTTP/2 CONNECT proxy type. Proxy ${proxy.name} has been filtered.`
@@ -8394,7 +8495,7 @@ function ClashMeta_Producer() {
         "naive",
         "masque",
         "shadowquic"
-      ].includes(proxy.type)) {
+      ].includes(proxy.type) && !isTrojanGrpcH2c(proxy)) {
         delete proxy.tls;
       }
       if (proxy["tls-fingerprint"]) {
@@ -8468,7 +8569,7 @@ function supportsMihomoSnell(proxy) {
   } else if (!obfsModes.includes(obfsOpts?.mode ?? "")) {
     reason = "unsupported obfs-opts.mode";
   } else if (isV6) {
-    const pskLength = import_buffer2.Buffer.byteLength(String(psk), "utf8");
+    const pskLength = import_buffer3.Buffer.byteLength(String(psk), "utf8");
     if (pskLength < 12 || pskLength > 255) {
       reason = "PSK must be 12 to 255 UTF-8 bytes";
     } else if (!["", "default", "unshaped", "unsafe-raw"].includes(mode ?? "")) {
@@ -8688,6 +8789,12 @@ function Clash_Producer() {
   const produce2 = (proxies, type2, opts = {}) => {
     const list = proxies.filter((proxy) => {
       if (opts["include-unsupported-proxy"]) return true;
+      if (isTrojanGrpcH2c(proxy)) {
+        app_default.error(
+          `Clash does not support Trojan gRPC over h2c. Proxy ${proxy.name} has been filtered.`
+        );
+        return false;
+      }
       if (![
         "ss",
         "ssr",
@@ -8799,7 +8906,7 @@ function Clash_Producer() {
         "anytls",
         "trusttunnel",
         "naive"
-      ].includes(proxy.type)) {
+      ].includes(proxy.type) && !isTrojanGrpcH2c(proxy)) {
         delete proxy.tls;
       }
       if (proxy["tls-fingerprint"]) {
@@ -9081,8 +9188,108 @@ function Stash_Producer() {
 }
 
 // src/vendors/Sub-Store/backend/src/core/proxy-utils/producers/loon.js
-var import_buffer3 = __toESM(require_buffer());
+var import_buffer5 = __toESM(require_buffer());
 import _6 from "lodash";
+
+// src/vendors/Sub-Store/backend/src/core/proxy-utils/mieru-traffic-pattern.js
+var import_buffer4 = __toESM(require_buffer());
+var twoVarintFields = { 1: "varint", 2: "varint" };
+var trafficPatternFields = {
+  ...twoVarintFields,
+  3: twoVarintFields,
+  // TCPFragment
+  4: { ...twoVarintFields, 3: "varint", 4: "varint", 5: "string" },
+  // NoncePattern
+  5: twoVarintFields,
+  // PaddingPattern
+  6: twoVarintFields
+  // LowEntropyPattern
+};
+function invalidProtobuf(detail) {
+  return new Error(`Invalid Loon Mieru traffic-pattern Protobuf: ${detail}`);
+}
+function validateMessage(bytes, fields) {
+  let offset = 0;
+  const groups = [];
+  function readVarint() {
+    let value = 0;
+    for (let index = 0; index < 10 && offset < bytes.length; index++) {
+      const byte = bytes[offset++];
+      if (index === 9 && byte > 1) break;
+      value += (byte & 127) * 2 ** (index * 7);
+      if (byte < 128) return value;
+    }
+    throw invalidProtobuf("truncated or overflowing varint");
+  }
+  while (offset < bytes.length) {
+    const tag = readVarint();
+    if (tag < 8 || tag > 4294967295) {
+      throw invalidProtobuf("invalid field number");
+    }
+    const fieldNumber = tag >>> 3;
+    const wireType = tag & 7;
+    const field = groups.length ? void 0 : fields[fieldNumber];
+    if (field !== void 0 && wireType !== (field === "varint" ? 0 : 2)) {
+      throw invalidProtobuf(
+        `unexpected wire type for field ${fieldNumber}`
+      );
+    }
+    switch (wireType) {
+      case 0:
+        readVarint();
+        break;
+      case 1:
+        offset += 8;
+        break;
+      case 2: {
+        const length = readVarint();
+        const end = offset + length;
+        if (end > bytes.length) {
+          throw invalidProtobuf("truncated length-delimited field");
+        }
+        if (field !== void 0) {
+          const value = bytes.subarray(offset, end);
+          if (field === "string") {
+            const text = value.toString("utf8");
+            if (!value.equals(import_buffer4.Buffer.from(text, "utf8"))) {
+              throw invalidProtobuf("invalid UTF-8 string");
+            }
+          } else {
+            validateMessage(value, field);
+          }
+        }
+        offset = end;
+        break;
+      }
+      case 3:
+        groups.push(fieldNumber);
+        break;
+      case 4:
+        if (groups.pop() !== fieldNumber) {
+          throw invalidProtobuf("mismatched end group");
+        }
+        break;
+      case 5:
+        offset += 4;
+        break;
+      default:
+        throw invalidProtobuf("invalid wire type");
+    }
+    if (offset > bytes.length) {
+      throw invalidProtobuf("truncated fixed-width field");
+    }
+  }
+  if (groups.length) throw invalidProtobuf("unterminated group");
+}
+function validateMieruTrafficPattern(value) {
+  const bytes = typeof value === "string" ? import_buffer4.Buffer.from(value, "base64") : void 0;
+  if (!bytes || bytes.toString("base64") !== value) {
+    throw new Error("Loon Mieru traffic-pattern must be standard Base64");
+  }
+  validateMessage(bytes, trafficPatternFields);
+}
+
+// src/vendors/Sub-Store/backend/src/core/proxy-utils/producers/loon.js
 var targetPlatform3 = "Loon";
 var ipVersions3 = {
   dual: "dual",
@@ -9158,6 +9365,22 @@ function formatLoonValue(value, quoted = false) {
     throw new Error("Unsupported characters in Loon option");
   }
   return quoted || !text || /[,\s]/.test(text) ? `"${text}"` : text;
+}
+function appendGrpc(result, proxy) {
+  const alpn = getLoonAlpn(proxy);
+  const { tls, maxStreams } = getLoonGrpcSettings(proxy, alpn);
+  const grpc = proxy["grpc-opts"];
+  result.append(",transport=grpc");
+  for (const [key, value] of [
+    ["grpc-service-name", grpc?.["grpc-service-name"]],
+    ["grpc-mode", grpc?.["_grpc-type"]],
+    ["grpc-mux-max-streams", maxStreams],
+    ["host", grpc?.["_grpc-authority"]]
+  ]) {
+    if (value != null) result.append(`,${key}=${formatLoonValue(value)}`);
+  }
+  result.append(`,over-tls=${tls}`);
+  if (alpn) result.append(`,alpn="${alpn}"`);
 }
 function appendXhttp(result, proxy) {
   const xhttp = proxy["xhttp-opts"];
@@ -9473,6 +9696,7 @@ function snell2(proxy) {
 }
 function trojan2(proxy) {
   const isReality = !!proxy["reality-opts"];
+  const isGrpc = proxy.network === "grpc";
   const isXhttp = proxy.network === "xhttp";
   const result = new Result(proxy);
   result.append(
@@ -9492,6 +9716,8 @@ function trojan2(proxy) {
         `,host=${proxy["ws-opts"]?.headers?.Host}`,
         "ws-opts.headers.Host"
       );
+    } else if (isGrpc) {
+      appendGrpc(result, proxy);
     } else if (isXhttp) {
       appendXhttp(result, proxy);
     } else {
@@ -9503,12 +9729,12 @@ function trojan2(proxy) {
     "skip-cert-verify"
   );
   appendTlsProfile(result, proxy);
-  appendAlpn2(result, proxy, isXhttp);
+  if (!isGrpc) appendAlpn2(result, proxy, isXhttp);
   if (isReality) {
     appendReality(result, proxy);
   } else {
     result.appendIfPresent(
-      `,${isXhttp ? "sni" : "tls-name"}=${proxy.sni}`,
+      `,${isGrpc || isXhttp ? "sni" : "tls-name"}=${proxy.sni}`,
       "sni"
     );
     result.appendIfPresent(
@@ -9583,6 +9809,7 @@ function anytls2(proxy) {
 }
 function vmess(proxy) {
   const isReality = !!proxy["reality-opts"];
+  const isGrpc = proxy.network === "grpc";
   const isXhttp = proxy.network === "xhttp";
   const security = formatLoonVmessSecurity(proxy.cipher);
   const result = new Result(proxy);
@@ -9615,6 +9842,8 @@ function vmess(proxy) {
         `,host=${Array.isArray(httpHost) ? httpHost[0] : httpHost}`,
         "http-opts.headers.Host"
       );
+    } else if (isGrpc) {
+      appendGrpc(result, proxy);
     } else if (isXhttp) {
       appendXhttp(result, proxy);
     } else {
@@ -9623,18 +9852,20 @@ function vmess(proxy) {
   } else {
     result.append(`,transport=tcp`);
   }
-  result.appendIfPresent(`,over-tls=${proxy.tls}`, "tls");
+  if (!isGrpc) result.appendIfPresent(`,over-tls=${proxy.tls}`, "tls");
   result.appendIfPresent(
     `,skip-cert-verify=${proxy["skip-cert-verify"]}`,
     "skip-cert-verify"
   );
   if (proxy.tls || isReality) appendTlsProfile(result, proxy);
-  if (proxy.tls || isReality || isXhttp) appendAlpn2(result, proxy, isXhttp);
+  if (!isGrpc && (proxy.tls || isReality || isXhttp)) {
+    appendAlpn2(result, proxy, isXhttp);
+  }
   if (isReality) {
     appendReality(result, proxy);
   } else {
     result.appendIfPresent(
-      `,${isXhttp ? "sni" : "tls-name"}=${proxy.sni}`,
+      `,${isGrpc || isXhttp ? "sni" : "tls-name"}=${proxy.sni}`,
       "sni"
     );
     result.appendIfPresent(
@@ -9648,9 +9879,11 @@ function vmess(proxy) {
   }
   let alterId = proxy.alterId;
   if (isPresent2(proxy, "aead")) alterId = proxy.aead ? 0 : 1;
-  if (isXhttp) {
-    alterId ??= 0;
-    if (Number(alterId) !== 0) throw new Error("VMess XHTTP requires AEAD");
+  if (isGrpc || isXhttp) {
+    if (Number(alterId ?? 0) !== 0) {
+      throw new Error(`VMess ${isGrpc ? "gRPC" : "XHTTP"} requires AEAD`);
+    }
+    alterId = 0;
   }
   result.append(`,alterId=${alterId}`);
   result.appendIfPresent(`,fast-open=${proxy.tfo}`, "tfo");
@@ -9701,6 +9934,7 @@ function vless(proxy) {
   const isXtls = !!proxy.flow;
   const reality = proxy["reality-opts"];
   const isReality = Boolean(getIfNotBlank(reality?.["public-key"]));
+  const isGrpc = proxy.network === "grpc";
   const isXhttp = proxy.network === "xhttp";
   const isTcp = (proxy.network ?? "tcp") === "tcp";
   const isSecure = isReality || [true, "true"].includes(proxy.tls);
@@ -9746,6 +9980,8 @@ function vless(proxy) {
         `,host=${Array.isArray(httpHost) ? httpHost[0] : httpHost}`,
         "http-opts.headers.Host"
       );
+    } else if (isGrpc) {
+      appendGrpc(result, proxy);
     } else if (isXhttp) {
       appendXhttp(result, proxy);
     } else {
@@ -9754,21 +9990,22 @@ function vless(proxy) {
   } else {
     result.append(`,transport=tcp`);
   }
-  result.appendIfPresent(`,over-tls=${proxy.tls}`, "tls");
+  if (!isGrpc) result.appendIfPresent(`,over-tls=${proxy.tls}`, "tls");
   result.appendIfPresent(
     `,skip-cert-verify=${proxy["skip-cert-verify"]}`,
     "skip-cert-verify"
   );
   if (proxy.tls || isReality || isXtls) appendTlsProfile(result, proxy);
-  if (proxy.tls || isReality || isXtls || isXhttp)
+  if (!isGrpc && (proxy.tls || isReality || isXtls || isXhttp)) {
     appendAlpn2(result, proxy, isXhttp);
+  }
   appendVlessEncryption(result, proxy.encryption);
   if (isXtls) result.append(`,flow=${proxy.flow}`);
   if (isReality) {
     appendReality(result, proxy);
   } else {
     result.appendIfPresent(
-      `,${isXhttp ? "sni" : "tls-name"}=${proxy.sni}`,
+      `,${isGrpc || isXhttp ? "sni" : "tls-name"}=${proxy.sni}`,
       "sni"
     );
     result.appendIfPresent(
@@ -9958,7 +10195,7 @@ function mieru(proxy) {
     (value) => String(value ?? "")
   );
   if (credentials.some(
-    (value) => !value || import_buffer3.Buffer.byteLength(value, "utf8") > 64
+    (value) => !value || import_buffer5.Buffer.byteLength(value, "utf8") > 64
   )) {
     throw new Error(
       "Loon Mieru username and password must each be 1-64 UTF-8 bytes"
@@ -9979,13 +10216,25 @@ function mieru(proxy) {
       `,block-quic=${blockQuic === "on" || blockQuic === true}`
     );
   }
+  const trafficPattern = proxy["traffic-pattern"];
+  if (trafficPattern != null && trafficPattern !== "") {
+    validateMieruTrafficPattern(trafficPattern);
+    result.append(`,traffic-pattern=${trafficPattern}`);
+  }
   const ipVersion = ipVersions3[proxy["ip-version"]] || proxy["ip-version"];
   result.appendIfPresent(`,ip-mode=${ipVersion}`, "ip-version");
   return result.toString();
 }
 function hysteria22(proxy) {
-  if (proxy["obfs-password"] && proxy.obfs != "salamander") {
-    throw new Error(`only salamander obfs is supported`);
+  const obfs = proxy.obfs;
+  const obfsPassword = proxy["obfs-password"];
+  if (obfs === "gecko" && !obfsPassword) {
+    throw new Error("Loon Hysteria 2 Gecko requires obfs-password");
+  }
+  if (obfsPassword && !["salamander", "gecko"].includes(obfs)) {
+    throw new Error(
+      "Loon Hysteria 2 only supports Salamander and Gecko obfuscation"
+    );
   }
   const result = new Result(proxy);
   result.append(`${proxy.name}=Hysteria2,${proxy.server},${proxy.port}`);
@@ -10011,8 +10260,15 @@ function hysteria22(proxy) {
   );
   appendTlsProfile(result, proxy);
   appendAlpn2(result, proxy);
-  if (proxy["obfs-password"] && proxy.obfs == "salamander") {
-    result.append(`,salamander-password=${proxy["obfs-password"]}`);
+  if (obfsPassword) {
+    const password = String(obfsPassword);
+    if (obfs === "gecko" && /["\p{Cc}\u2028\u2029]/u.test(password)) {
+      const encoded = import_buffer5.Buffer.from(password, "utf8").toString("base64");
+      result.append(`,gecko-password-base64=${encoded}`);
+    } else {
+      const formatted = formatLoonValue(password, obfs === "gecko");
+      result.append(`,${obfs}-password=${formatted}`);
+    }
   }
   result.appendIfPresent(`,fast-open=${proxy.tfo}`, "tfo");
   if (proxy["block-quic"] === "on") {
@@ -10233,6 +10489,12 @@ function applyStructuredXhttpExtraFields(target, xhttpOpts, { excludeHostHeader 
     if (scMinPostsIntervalMs != null) {
       target.scMinPostsIntervalMs = scMinPostsIntervalMs;
     }
+  }
+  const receiveWindow = normalizeXhttpReceiveWindow(
+    xhttpOpts["max-receive-buffer-per-stream"]
+  );
+  if (receiveWindow != null) {
+    target.maxReceiveBufferPerStream = receiveWindow;
   }
   const xmux = mapReuseSettingsToXmux(xhttpOpts["reuse-settings"]);
   if (xmux) {
@@ -11358,12 +11620,12 @@ Reason: ${err}`);
 }
 
 // src/vendors/Sub-Store/backend/src/core/proxy-utils/producers/qx.js
-var import_buffer4 = __toESM(require_buffer());
+var import_buffer6 = __toESM(require_buffer());
 var targetPlatform4 = "QX";
 function encodeQxAlpn(alpn) {
   const protocols = (Array.isArray(alpn) ? alpn : `${alpn}`.split(",")).map((protocol) => `${protocol}`.trim()).filter(Boolean);
   return protocols.map((protocol) => {
-    const bytes = import_buffer4.Buffer.from(protocol, "utf8");
+    const bytes = import_buffer6.Buffer.from(protocol, "utf8");
     if (bytes.length > 255) {
       throw new Error("QX ALPN protocol exceeds 255 bytes");
     }
@@ -11832,7 +12094,7 @@ function hysteria23(proxy) {
   }
   if (isPresent2(proxy, "obfs-password")) {
     const obfsPassword = String(proxy["obfs-password"]);
-    if (import_buffer4.Buffer.byteLength(obfsPassword, "utf8") < 4) {
+    if (import_buffer6.Buffer.byteLength(obfsPassword, "utf8") < 4) {
       throw new Error(
         `QX Hysteria 2 ${obfs}-password must be at least 4 bytes`
       );
@@ -12673,7 +12935,7 @@ function handleTransport2(result, proxy) {
 }
 
 // src/vendors/Sub-Store/backend/src/core/proxy-utils/producers/sing-box.js
-var import_buffer5 = __toESM(require_buffer());
+var import_buffer7 = __toESM(require_buffer());
 var ipVersions4 = {
   ipv4: "ipv4_only",
   ipv6: "ipv6_only",
@@ -12987,7 +13249,7 @@ var tlsCertificateParser = (proxy, parsedProxy) => {
         `Platform sing-box: invalid SHA-256 certificate fingerprint for proxy ${proxy.name}`
       );
     }
-    tls.certificate_sha256 = [import_buffer5.Buffer.from(hex, "hex").toString("base64")];
+    tls.certificate_sha256 = [import_buffer7.Buffer.from(hex, "hex").toString("base64")];
   }
   if (hasCertificate && (tls.certificate_sha256?.length || tls.certificate_public_key_sha256?.length)) {
     throw new Error(
@@ -13496,7 +13758,11 @@ var trojanParser = (proxy = {}) => {
   networkParser(proxy, parsedProxy);
   tfoParser(proxy, parsedProxy);
   detourParser(proxy, parsedProxy);
-  tlsParser(proxy, parsedProxy);
+  if (isTrojanGrpcH2c(proxy)) {
+    delete parsedProxy.tls;
+  } else {
+    tlsParser(proxy, parsedProxy);
+  }
   smuxParser(proxy.smux, parsedProxy);
   ipVersionParser(proxy, parsedProxy);
   domainResolverParser(proxy, parsedProxy);
