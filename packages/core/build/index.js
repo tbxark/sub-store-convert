@@ -3170,6 +3170,15 @@ var LOON_XHTTP_FIELDS = {
     ])
   )
 };
+function getLoonXhttpAlpnSettings(endpoint, isDownload = false) {
+  if (isNotBlank(endpoint["reality-opts"]?.["public-key"])) {
+    return { defaultAlpn: "h2", priority: ["h2"] };
+  }
+  if (!isDownload && endpoint.type === "trojan" || [true, "true"].includes(endpoint.tls)) {
+    return { defaultAlpn: "h2", priority: ["h3", "h2", "http/1.1"] };
+  }
+  return { defaultAlpn: "http/1.1", priority: ["http/1.1"] };
+}
 function validateLoonXhttpXmux(opts) {
   if (!opts) return;
   for (const prefix of ["", "download-"]) {
@@ -3228,6 +3237,8 @@ function setLoonXhttpOption(opts, key, value) {
       value = normalizeXhttpIntegerValue(value) ?? value;
       break;
     case "alpn":
+      value = value.trim();
+      if (!value) return;
       value = [value];
       break;
   }
@@ -3294,11 +3305,13 @@ var grammars2 = String.raw`
             }
             proxy.network = "xhttp";
             proxy.udp ??= false;
+            proxy.alpn ??= [options.getLoonXhttpAlpnSettings(proxy).defaultAlpn];
             if (transport.path != null) xhttpOpts.path = transport.path;
             if (transport.host != null) xhttpOpts.host = transport.host;
             const download = xhttpOpts["download-settings"];
             if (download) {
                 download.tls ??= Boolean(download["reality-opts"]?.["public-key"]);
+                download.alpn ??= [options.getLoonXhttpAlpnSettings(download, true).defaultAlpn];
                 const fingerprint = loonClientFingerprint(download._loon_tls_profile);
                 if (fingerprint) download["client-fingerprint"] = fingerprint;
             }
@@ -3631,6 +3644,7 @@ function getParser2() {
       parse: (input) => generated.parse(input, {
         getLoonGrpcSettings,
         LOON_TROJAN_GRPC_H2C,
+        getLoonXhttpAlpnSettings,
         setLoonXhttpOption,
         decodeGeckoPassword
       })
@@ -9431,7 +9445,7 @@ function appendXhttp(result, proxy) {
         server: server.trim(),
         port,
         host: getXhttpHost(download),
-        alpn: alpn || void 0,
+        alpn,
         servername: download.servername ?? download.sni,
         fingerprint: hasReality ? void 0 : fingerprint,
         "tls-pubkey-sha256": hasReality ? void 0 : pubkeyFingerprint,
@@ -9513,19 +9527,15 @@ function getLoonAlpn(proxy) {
   return values.map((item) => `${item}`.trim()).filter((item) => item !== "").join(",");
 }
 function getLoonXhttpAlpn(endpoint, isDownload = false) {
-  const alpn = getLoonAlpn(endpoint);
-  if (!alpn) return alpn;
-  if (alpn.includes(",")) {
-    const scope = isDownload ? " download" : "";
-    throw new Error(`Loon XHTTP${scope} supports only a single ALPN`);
-  }
-  const hasReality = Boolean(endpoint["reality-opts"]?.["public-key"]);
-  const hasTls = !isDownload && endpoint.type === "trojan" || [true, "true"].includes(endpoint.tls);
-  const allowed = hasReality ? ["h2"] : hasTls ? ["http/1.1", "h2", "h3"] : ["http/1.1"];
-  if (!allowed.includes(alpn)) {
+  const value = getLoonAlpn(endpoint);
+  if (!value) return;
+  const candidates = value.split(",").map((item) => item.trim());
+  const { priority } = getLoonXhttpAlpnSettings(endpoint, isDownload);
+  const alpn = priority.find((protocol) => candidates.includes(protocol));
+  if (!alpn) {
     const field = isDownload ? "xhttp-download-alpn" : "XHTTP alpn";
     throw new Error(
-      `Loon ${field} must be ${allowed.join(
+      `Loon ${field} must be ${priority.join(
         " or "
       )} for the configured security`
     );
