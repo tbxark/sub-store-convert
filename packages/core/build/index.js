@@ -5786,16 +5786,15 @@ function URI_VLESS() {
       return Object.keys(parsedDownloadSettings).length > 0 ? parsedDownloadSettings : void 0;
     };
     line = line.split(`${protocol}://`)[1];
-    let isShadowrocket;
     let parsed = /^(.*?)@(.*?):(\d+)\/?(\?(.*?))?(?:#(.*?))?$/.exec(line);
-    if (!parsed) {
+    const hasBase64Address = !parsed;
+    if (hasBase64Address) {
       let [_8, base64, other] = /^(.*?)(\?.*?$)/.exec(line);
       line = `${Base64.decode(base64)}${other}`;
       parsed = /^(.*?)@(.*?):(\d+)\/?(\?(.*?))?(?:#(.*?))?$/.exec(line);
-      isShadowrocket = true;
     }
     let [__, uuid, server, port, ___, addons = "", name2] = parsed;
-    if (isShadowrocket) {
+    if (hasBase64Address) {
       uuid = uuid.replace(/^.*?:/g, "");
     }
     port = parseInt(`${port}`, 10);
@@ -5819,23 +5818,23 @@ function URI_VLESS() {
       }
     }
     proxy.name = name2 ?? params.remarks ?? params.remark ?? `${protocol === "vmess" ? "VMess" : "VLESS"} ${server}:${port}`;
+    const legacyTLS = /TRUE|1/i.test(params.tls);
     proxy.tls = params.security && params.security !== "none";
-    if (params.pbk) {
-      params.security = "reality";
-    }
-    if (isShadowrocket && /TRUE|1/i.test(params.tls)) {
+    if (legacyTLS && (hasBase64Address || params.security == null)) {
       proxy.tls = true;
-      params.security = params.security ?? "reality";
+    }
+    if (params.pbk || hasBase64Address && legacyTLS && params.security == null) {
+      params.security = "reality";
     }
     proxy.sni = params.sni || params.peer;
     proxy.flow = params.flow;
-    if (!proxy.flow && isShadowrocket && params.xtls) {
+    if (!proxy.flow && params.xtls) {
       const flow = [void 0, "xtls-rprx-direct", "xtls-rprx-vision"][params.xtls];
       if (flow) {
         proxy.flow = flow;
       }
     }
-    proxy["client-fingerprint"] = params.fp ?? params["client-fingerprint"];
+    proxy["client-fingerprint"] = params.fp ?? params["client-fingerprint"] ?? params.fingerprint;
     proxy.alpn = params.alpn ? params.alpn.split(",") : void 0;
     proxy["skip-cert-verify"] = /(TRUE)|1/i.test(params.allowInsecure) || protocol === "vless" && params.allowInsecure == null && params.insecure === "1";
     proxy._echConfigList = getIfPresent(params.ech);
@@ -5889,8 +5888,9 @@ function URI_VLESS() {
       proxy.network = "ws";
       httpupgrade = true;
     }
-    if (!params.type && isShadowrocket && params.obfs) {
-      proxy.network = params.obfs;
+    const legacyObfs = !params.type && params.obfs;
+    if (legacyObfs) {
+      proxy.network = legacyObfs;
       if (["none"].includes(proxy.network)) {
         proxy.network = "tcp";
       }
@@ -5934,7 +5934,7 @@ function URI_VLESS() {
       }
       if (params.serviceName) {
         opts[`${proxy.network}-service-name`] = params.serviceName;
-      } else if (isShadowrocket && params.path) {
+      } else if ((hasBase64Address || legacyObfs) && params.path) {
         if (!["ws", "http", "h2", "xhttp"].includes(proxy.network)) {
           opts[`${proxy.network}-service-name`] = params.path;
           delete params.path;
