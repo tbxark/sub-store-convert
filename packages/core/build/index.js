@@ -3170,22 +3170,42 @@ var LOON_XHTTP_FIELDS = {
     ])
   )
 };
+function splitAlpn(value) {
+  return String(value ?? "").split(",").map((protocol) => protocol.trim()).filter(Boolean);
+}
 function getLoonXhttpAlpnSettings(endpoint, isDownload = false) {
+  const configured = splitAlpn(endpoint.alpn);
+  const protocols = configured.filter(
+    (protocol) => ["http/1.1", "h2", "h3"].includes(protocol)
+  );
+  if (configured.length && !protocols.length) {
+    const field = isDownload ? "xhttp-download-alpn" : "XHTTP alpn";
+    throw new Error(`Loon ${field} must include http/1.1, h2 or h3`);
+  }
+  const singleProtocol = protocols.length === 1 ? protocols[0] : void 0;
   if (isNotBlank(endpoint["reality-opts"]?.["public-key"])) {
-    return { defaultAlpn: "h2", priority: ["h2"] };
+    return { protocols, httpVersion: "h2" };
   }
   if (!isDownload && endpoint.type === "trojan" || [true, "true"].includes(endpoint.tls)) {
-    return { defaultAlpn: "h2", priority: ["h3", "h2", "http/1.1"] };
+    return { protocols, httpVersion: singleProtocol ?? "h2" };
   }
-  return { defaultAlpn: "http/1.1", priority: ["http/1.1"] };
+  if (!isDownload && singleProtocol === "h3") {
+    throw new Error("Loon XHTTP upload with alpn=h3 requires TLS");
+  }
+  return { protocols, httpVersion: "http/1.1" };
 }
-function validateLoonXhttpXmux(opts) {
+function validateLoonXhttpXmux(opts, uploadVersion, downloadVersion) {
   if (!opts) return;
-  for (const prefix of ["", "download-"]) {
-    const getOption = (key) => _2.get(opts, LOON_XHTTP_FIELDS[`${prefix}${key}`]);
-    for (const key of Object.keys(XMUX_FIELDS)) {
-      const value = getOption(key);
+  for (const [prefix, endpoint, httpVersion] of [
+    ["", opts, uploadVersion],
+    ["download-", opts["download-settings"], downloadVersion]
+  ]) {
+    if (!endpoint) continue;
+    let hasXmux = false;
+    for (const [key, path] of Object.entries(XMUX_FIELDS)) {
+      const value = _2.get(endpoint, path);
       if (value == null) continue;
+      hasXmux = true;
       const isKeepalive = key === "xmux-http-keepalive-secs";
       const normalized = isKeepalive ? normalizeXhttpIntegerValue(value) : normalizeXhttpNonNegativeRange(value);
       if (normalized == null || isKeepalive && normalized < -1) {
@@ -3195,12 +3215,14 @@ function validateLoonXhttpXmux(opts) {
         );
       }
     }
-    const maxConcurrency = getOption("xmux-max-concurrency");
-    const maxConnections = getOption("xmux-max-connections");
-    if (normalizeXhttpPositiveRange(maxConcurrency) != null && normalizeXhttpPositiveRange(maxConnections) != null) {
+    if (httpVersion === "h2") continue;
+    const inheritsXmux = prefix === "download-" && httpVersion === "h3" && !hasXmux;
+    const reuse = (inheritsXmux ? opts : endpoint)["reuse-settings"];
+    if (normalizeXhttpPositiveRange(reuse?.["max-concurrency"]) != null && normalizeXhttpPositiveRange(reuse?.["max-connections"]) != null) {
       const optionPrefix = `xhttp-${prefix}xmux`;
+      const source = inheritsXmux ? " (inherited from the upload)" : "";
       throw new Error(
-        `Loon ${optionPrefix}-max-concurrency and ${optionPrefix}-max-connections cannot both be positive`
+        `Loon ${optionPrefix}-max-concurrency and ${optionPrefix}-max-connections cannot both be positive for ${httpVersion}${source}`
       );
     }
   }
@@ -3237,9 +3259,8 @@ function setLoonXhttpOption(opts, key, value) {
       value = normalizeXhttpIntegerValue(value) ?? value;
       break;
     case "alpn":
-      value = value.trim();
-      if (!value) return;
-      value = [value];
+      value = splitAlpn(value);
+      if (!value.length) return;
       break;
   }
   _2.set(opts, LOON_XHTTP_FIELDS[key], value);
@@ -3270,6 +3291,12 @@ var grammars2 = String.raw`
     const vlessEncryption = {};
     const shadowTLS = {};
     const $ = {};
+
+    function setXhttpAlpn(endpoint, isDownload = false) {
+        const { protocols, httpVersion } = options.getLoonXhttpAlpnSettings(endpoint, isDownload);
+        // An explicit default keeps other formats from inheriting the upload ALPN.
+        endpoint.alpn = protocols.length ? protocols : [httpVersion];
+    }
 
     function handleTransport() {
         if (transport.type === "tcp") { /* do nothing */ }
@@ -3305,13 +3332,13 @@ var grammars2 = String.raw`
             }
             proxy.network = "xhttp";
             proxy.udp ??= false;
-            proxy.alpn ??= [options.getLoonXhttpAlpnSettings(proxy).defaultAlpn];
+            setXhttpAlpn(proxy);
             if (transport.path != null) xhttpOpts.path = transport.path;
             if (transport.host != null) xhttpOpts.host = transport.host;
             const download = xhttpOpts["download-settings"];
             if (download) {
                 download.tls ??= Boolean(download["reality-opts"]?.["public-key"]);
-                download.alpn ??= [options.getLoonXhttpAlpnSettings(download, true).defaultAlpn];
+                setXhttpAlpn(download, true);
                 const fingerprint = loonClientFingerprint(download._loon_tls_profile);
                 if (fingerprint) download["client-fingerprint"] = fingerprint;
             }
@@ -9369,8 +9396,8 @@ function appendTlsProfile(result, proxy) {
   const tlsProfile = getLoonTlsProfile(proxy);
   if (tlsProfile) result.append(`,tls-profile=${tlsProfile}`);
 }
-function appendAlpn2(result, proxy, isXhttp = false) {
-  const alpn = isXhttp ? getLoonXhttpAlpn(proxy) : getLoonAlpn(proxy);
+function appendAlpn2(result, proxy) {
+  const alpn = getLoonAlpn(proxy);
   if (alpn) result.append(`,alpn="${alpn}"`);
 }
 function formatLoonValue(value, quoted = false) {
@@ -9402,7 +9429,9 @@ function appendXhttp(result, proxy) {
   if (download?.plugin || download?.["shadow-tls-opts"]) {
     throw new Error("Loon XHTTP download-settings do not support plugins");
   }
-  validateLoonXhttpXmux(xhttp);
+  const { protocols, httpVersion } = getLoonXhttpAlpnSettings(proxy);
+  const downloadAlpn = download && getLoonXhttpAlpnSettings(download, true);
+  validateLoonXhttpXmux(xhttp, httpVersion, downloadAlpn?.httpVersion);
   let options = xhttp;
   if (download) {
     const server = getIfNotBlank(download.server) ?? getIfNotBlank(proxy.server);
@@ -9429,7 +9458,6 @@ function appendXhttp(result, proxy) {
         "Loon XHTTP download REALITY conflicts with xhttp-download-over-tls=false"
       );
     }
-    const alpn = getLoonXhttpAlpn(download, true);
     const fingerprint = download.fingerprint ?? download["tls-fingerprint"];
     const pubkeyFingerprint = download["tls-pubkey-sha256"];
     const skipCertVerify = download["skip-cert-verify"];
@@ -9445,7 +9473,7 @@ function appendXhttp(result, proxy) {
         server: server.trim(),
         port,
         host: getXhttpHost(download),
-        alpn,
+        alpn: downloadAlpn.protocols.join(",") || void 0,
         servername: download.servername ?? download.sni,
         fingerprint: hasReality ? void 0 : fingerprint,
         "tls-pubkey-sha256": hasReality ? void 0 : pubkeyFingerprint,
@@ -9461,10 +9489,12 @@ function appendXhttp(result, proxy) {
   ]) {
     if (value != null) result.append(`,${key}=${formatLoonValue(value)}`);
   }
+  if (protocols.length) result.append(`,alpn="${protocols.join(",")}"`);
   for (const [key, field] of Object.entries(LOON_XHTTP_FIELDS)) {
     const value = _6.get(options, field);
-    if (value != null)
-      result.append(`,xhttp-${key}=${formatLoonValue(value)}`);
+    if (value == null) continue;
+    const formatted = formatLoonValue(value, key === "download-alpn");
+    result.append(`,xhttp-${key}=${formatted}`);
   }
   for (const [option, headers] of [
     ["xhttp-header", xhttp?.headers],
@@ -9525,22 +9555,6 @@ function appendReality(result, proxy) {
 function getLoonAlpn(proxy) {
   const values = Array.isArray(proxy.alpn) ? proxy.alpn : `${proxy.alpn || ""}`.split(",");
   return values.map((item) => `${item}`.trim()).filter((item) => item !== "").join(",");
-}
-function getLoonXhttpAlpn(endpoint, isDownload = false) {
-  const value = getLoonAlpn(endpoint);
-  if (!value) return;
-  const candidates = value.split(",").map((item) => item.trim());
-  const { priority } = getLoonXhttpAlpnSettings(endpoint, isDownload);
-  const alpn = priority.find((protocol) => candidates.includes(protocol));
-  if (!alpn) {
-    const field = isDownload ? "xhttp-download-alpn" : "XHTTP alpn";
-    throw new Error(
-      `Loon ${field} must be ${priority.join(
-        " or "
-      )} for the configured security`
-    );
-  }
-  return alpn;
 }
 function getLoonTlsProfile(proxy) {
   const tlsProfile = `${proxy._loon_tls_profile || ""}`.trim();
@@ -9739,7 +9753,7 @@ function trojan2(proxy) {
     "skip-cert-verify"
   );
   appendTlsProfile(result, proxy);
-  if (!isGrpc) appendAlpn2(result, proxy, isXhttp);
+  if (!isGrpc && !isXhttp) appendAlpn2(result, proxy);
   if (isReality) {
     appendReality(result, proxy);
   } else {
@@ -9868,8 +9882,8 @@ function vmess(proxy) {
     "skip-cert-verify"
   );
   if (proxy.tls || isReality) appendTlsProfile(result, proxy);
-  if (!isGrpc && (proxy.tls || isReality || isXhttp)) {
-    appendAlpn2(result, proxy, isXhttp);
+  if (!isGrpc && !isXhttp && (proxy.tls || isReality)) {
+    appendAlpn2(result, proxy);
   }
   if (isReality) {
     appendReality(result, proxy);
@@ -10006,8 +10020,8 @@ function vless(proxy) {
     "skip-cert-verify"
   );
   if (proxy.tls || isReality || isXtls) appendTlsProfile(result, proxy);
-  if (!isGrpc && (proxy.tls || isReality || isXtls || isXhttp)) {
-    appendAlpn2(result, proxy, isXhttp);
+  if (!isGrpc && !isXhttp && (proxy.tls || isReality || isXtls)) {
+    appendAlpn2(result, proxy);
   }
   appendVlessEncryption(result, proxy.encryption);
   if (isXtls) result.append(`,flow=${proxy.flow}`);
