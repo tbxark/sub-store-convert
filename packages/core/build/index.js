@@ -6596,6 +6596,9 @@ function Clash_All() {
     if (proxy.type === "vmess") {
       proxy.cipher = normalizeVmessSecurity(proxy.cipher);
     }
+    if (proxy.type === "vless" && proxy.network === "xhttp" && isPlainObject(proxy["xhttp-opts"]?.["download-settings"])) {
+      proxy._mihomo_xhttp_download = true;
+    }
     return proxy;
   };
   return { name, test, parse: parse2 };
@@ -8464,7 +8467,7 @@ function ClashMeta_Producer() {
           proxy.servername = proxy.sni;
           delete proxy.sni;
         }
-        if (proxy.network === "xhttp" && proxy["xhttp-opts"]?.["download-settings"]) {
+        if (proxy.network === "xhttp" && !proxy._mihomo_xhttp_download && proxy["xhttp-opts"]?.["download-settings"]) {
           const ds = proxy["xhttp-opts"]["download-settings"];
           if (proxy.tls && ds.tls && proxy["reality-opts"] && !ds["reality-opts"]) {
             ds["reality-opts"] = { "public-key": "" };
