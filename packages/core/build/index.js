@@ -2642,7 +2642,7 @@ ssh = tag equals "ssh" address (username password)? (usernamek passwordk)? (serv
     proxy.type = "ssh";
     handleShadowTLS();
 }
-snell = tag equals ("snell"i/"opensnell"i) address (snell_version/snell_mode/snell_psk/obfs/obfs_host/obfs_uri/udp_relay/reuse/alpn/shadow_tls_version/shadow_tls_sni/shadow_tls_password/proxy_policy_parameter/others)* {
+snell = tag equals ("snell"i/"opensnell"i) address (snell_version/snell_mode/snell_psk/obfs/obfs_host/obfs_uri/udp_relay/udp_port/reuse/alpn/shadow_tls_version/shadow_tls_sni/shadow_tls_password/proxy_policy_parameter/others)* {
     proxy.type = "snell";
     // handle obfs
     if (obfs.type == "http" || obfs.type === "tls") {
@@ -2682,7 +2682,7 @@ anytls = tag equals "anytls" address (passwordk/reuse/tls_fingerprint/client_fin
     proxy.type = "anytls";
     proxy.tls = true;
 }
-trust_tunnel = tag equals "trust-tunnel" address (usernamek/passwordk/client_random_auth_key/headers/max_streams/reuse/tls_fingerprint/client_fingerprint/tls_verification/client_cert/ech_config/sni/cert_verify_name/alpn/h3/proxy_policy_parameter/others)* {
+trust_tunnel = tag equals "trust-tunnel" address (usernamek/passwordk/client_random_option/headers/max_streams/reuse/tls_fingerprint/client_fingerprint/tls_verification/client_cert/ech_config/sni/cert_verify_name/alpn/h3/proxy_policy_parameter/others)* {
     proxy.type = "trusttunnel";
     proxy.tls = true;
 }
@@ -2819,7 +2819,7 @@ vless_option = comma key:("flow"/"encryption") equals value:quoted_value { proxy
 reality_option
     = comma "reality-mldsa65-verify" equals value:quoted_value { proxy._pqv = value.trim(); }
     / comma "reality-" key:("public-key"/"short-id") equals value:quoted_value { $set(proxy, "reality-opts." + key, value.trim()); }
-client_random_auth_key = comma "client-random-auth-key" equals value:$[^,]* { proxy["client-random-auth-key"] = stripQuotes(value); }
+client_random_option = comma key:("client-random-auth-key"/"client-random-prefix") equals value:$[^,]* { proxy[key] = stripQuotes(value); }
 
 method = comma "encrypt-method" equals cipher:cipher {
     proxy.cipher = cipher;
@@ -6596,8 +6596,11 @@ function Clash_All() {
     if (proxy.type === "vmess") {
       proxy.cipher = normalizeVmessSecurity(proxy.cipher);
     }
-    if (proxy.type === "vless" && proxy.network === "xhttp" && isPlainObject(proxy["xhttp-opts"]?.["download-settings"])) {
-      proxy._mihomo_xhttp_download = true;
+    if (["vless", "vmess"].includes(proxy.type) && proxy.network === "xhttp") {
+      proxy._mihomo_xhttp = true;
+      if (isPlainObject(proxy["xhttp-opts"]?.["download-settings"])) {
+        proxy._mihomo_xhttp_download = true;
+      }
     }
     return proxy;
   };
@@ -7354,12 +7357,16 @@ function supportsVlessTransportSecurity(proxy) {
 function isTrojanGrpcH2c(proxy) {
   return proxy.type === "trojan" && proxy.network === "grpc" && proxy.tls === false && !proxy["reality-opts"];
 }
-function supportsTrustTunnelClientRandomAuth(proxy, targetPlatform6) {
-  if (proxy.type !== "trusttunnel" || !isPresent2(proxy, "client-random-auth-key") || ["surge", "surgemac", "json"].includes(targetPlatform6.toLowerCase())) {
+function supportsTrustTunnelClientRandomOptions(proxy, targetPlatform6) {
+  if (proxy.type !== "trusttunnel" || ["surge", "surgemac", "json"].includes(targetPlatform6.toLowerCase())) {
     return true;
   }
+  const field = ["client-random-auth-key", "client-random-prefix"].find(
+    (key) => isPresent2(proxy, key)
+  );
+  if (!field) return true;
   app_default.error(
-    `Target platform ${targetPlatform6} does not support client-random-auth-key for TrustTunnel proxy ${proxy.name || `${proxy.server}:${proxy.port}`}. Proxy has been filtered.`
+    `Target platform ${targetPlatform6} does not support ${field} for TrustTunnel proxy ${proxy.name || `${proxy.server}:${proxy.port}`}. Proxy has been filtered.`
   );
   return false;
 }
@@ -7842,18 +7849,42 @@ function anytls(proxy) {
   return result.toString();
 }
 function trusttunnel(proxy) {
+  const hasAuthKey = isPresent2(proxy, "client-random-auth-key");
+  const hasPrefix = isPresent2(proxy, "client-random-prefix");
+  if (hasAuthKey && hasPrefix) {
+    throw new Error(
+      "TrustTunnel client-random-prefix cannot be combined with client-random-auth-key"
+    );
+  }
   const result = new Result(proxy);
   result.append(`${proxy.name}=trust-tunnel,${proxy.server},${proxy.port}`);
   result.appendIfPresent(`,username="${proxy.username}"`, "username");
   result.appendIfPresent(`,password="${proxy.password}"`, "password");
-  if (isPresent2(proxy, "client-random-auth-key")) {
+  if (hasAuthKey) {
     const key = stripSurgeQuotes(proxy["client-random-auth-key"]);
     if (typeof key !== "string" || !/^[0-9a-f]+$/i.test(key)) {
       throw new Error(
         "TrustTunnel client-random-auth-key must be a hex string"
       );
     }
+    const sni = stripSurgeQuotes(proxy.sni ?? proxy.server);
+    if (proxy["disable-sni"] || !isNotBlank(sni) || sni.toLowerCase() === "off" || isIPv4(sni) || isIPv6(sni.replace(/^\[(.*)\]$/, "$1"))) {
+      throw new Error(
+        "TrustTunnel client-random-auth-key requires SNI with a hostname"
+      );
+    }
     result.append(`,client-random-auth-key=${key}`);
+  } else if (hasPrefix) {
+    const value = stripSurgeQuotes(proxy["client-random-prefix"]);
+    const parts = typeof value === "string" ? value.split("/") : [];
+    if (parts.length === 0 || parts.length > 2 || parts.some(
+      (part) => !/^(?:[0-9a-f]{2}){1,32}$/i.test(part) || part.length !== parts[0].length
+    )) {
+      throw new Error(
+        "TrustTunnel client-random-prefix must contain 1 to 32 hex-encoded bytes with an optional hex mask of the same length"
+      );
+    }
+    result.append(`,client-random-prefix=${value}`);
   }
   appendHeaders(result, proxy);
   warnMaxStreamsIfNeeded(proxy);
@@ -8079,6 +8110,7 @@ function snell(proxy) {
   if (Number(proxy.version) === 6) {
     result.appendIfPresent(`,mode=${proxy.mode}`, "mode");
   }
+  result.appendIfPresent(`,udp-port=${proxy["udp-port"]}`, "udp-port");
   result.appendIfPresent(
     `,obfs=${proxy["obfs-opts"]?.mode}`,
     "obfs-opts.mode"
@@ -8314,7 +8346,7 @@ function ClashMeta_Producer() {
   const type = "ALL";
   const produce2 = (proxies, type2, opts = {}) => {
     const list = proxies.filter((proxy) => {
-      if (!supportsTrustTunnelClientRandomAuth(proxy, "Mihomo")) {
+      if (!supportsTrustTunnelClientRandomOptions(proxy, "Mihomo")) {
         return false;
       }
       if (opts["include-unsupported-proxy"]) return true;
@@ -14430,9 +14462,25 @@ var ipVersions5 = {
   "prefer-v4": "v4_prefer",
   "prefer-v6": "v6_prefer"
 };
+var EGERN_LEGACY_V2RAY_NETWORKS = ["h2", "http", "ws", "tcp", "grpc"];
+var EGERN_V2RAY_NETWORKS = [
+  ...EGERN_LEGACY_V2RAY_NETWORKS,
+  "xhttp",
+  "httpupgrade"
+];
 function Egern_Producer() {
   const type = "ALL";
   const produce2 = (proxies, type2, opts = {}) => {
+    const includeUnsupportedProxy = opts["include-unsupported-proxy"];
+    const v2rayNetworks = includeUnsupportedProxy ? EGERN_V2RAY_NETWORKS : EGERN_LEGACY_V2RAY_NETWORKS;
+    const trojanNetworks = includeUnsupportedProxy ? ["http", "ws", "tcp", "httpupgrade"] : ["http", "ws", "tcp"];
+    const vlessFlows = includeUnsupportedProxy ? [
+      "xtls-rprx-vision",
+      // Xray 客户端的写法，Egern 按 xtls-rprx-vision 处理
+      "xtls-rprx-vision-udp443",
+      ""
+    ] : ["xtls-rprx-vision", ""];
+    const maxSnellVersion = includeUnsupportedProxy ? 6 : 5;
     const list = proxies.filter((proxy) => {
       if (![
         "http",
@@ -14480,21 +14528,17 @@ function Egern_Producer() {
         "chacha20-ietf",
         "2022-blake3-aes-128-gcm",
         "2022-blake3-aes-256-gcm"
-      ].includes(proxy.cipher)) || proxy.type === "vmess" && (!["h2", "http", "ws", "tcp", "grpc"].includes(
-        proxy.network
-      ) && proxy.network || !isEgernGrpcGun(proxy)) || proxy.type === "trojan" && !["http", "ws", "tcp"].includes(proxy.network) && proxy.network || proxy.type === "vless" && (!["h2", "http", "ws", "tcp", "grpc"].includes(
-        proxy.network
-      ) && proxy.network || !isEgernGrpcGun(proxy) || typeof proxy.flow !== "undefined" && !["xtls-rprx-vision", ""].includes(
-        proxy.flow
-      )) || proxy.type === "tuic" && proxy.token && proxy.token.length !== 0) {
+      ].includes(proxy.cipher)) || proxy.type === "vmess" && (!v2rayNetworks.includes(proxy.network) && proxy.network || !isEgernGrpcGun(proxy)) || proxy.type === "trojan" && !trojanNetworks.includes(proxy.network) && proxy.network || proxy.type === "vless" && (!v2rayNetworks.includes(proxy.network) && proxy.network || !isEgernGrpcGun(proxy) || typeof proxy.flow !== "undefined" && !vlessFlows.includes(proxy.flow)) || proxy.type === "tuic" && proxy.token && proxy.token.length !== 0) {
         return false;
-      } else if (proxy.type === "snell" && normalizeSnellVersion(proxy.version) === null) {
+      } else if (proxy.type === "snell" && normalizeSnellVersion(proxy.version, maxSnellVersion) === null) {
         return false;
       } else if (proxy.type === "ssr" && !isEgernSsr(proxy)) {
         return false;
       } else if (["anytls"].includes(proxy.type) && proxy.network && !["tcp"].includes(proxy.network)) {
         return false;
-      } else if (["ws"].includes(proxy.network) && proxy["ws-opts"]?.["v2ray-http-upgrade"]) {
+      } else if (!includeUnsupportedProxy && ["ws"].includes(proxy.network) && proxy["ws-opts"]?.["v2ray-http-upgrade"]) {
+        return false;
+      } else if (includeUnsupportedProxy && isEgernHttpUpgrade(proxy) && !["vmess", "vless", "trojan"].includes(proxy.type)) {
         return false;
       }
       return true;
@@ -14601,7 +14645,8 @@ function Egern_Producer() {
             server: proxy.server,
             port: proxy.port,
             auth: proxy.password,
-            ...isPresent2(proxy, "up") ? {
+            ...includeUnsupportedProxy ? getEgernBandwidths(proxy) : isPresent2(proxy, "up") ? {
+              // 2.22.0 (802) 之前只有 bandwidth（Mbps 整数）
               bandwidth: parseInt(
                 `${proxy.up}`.match(/\d+/)?.[0] || 0,
                 10
@@ -14633,7 +14678,9 @@ function Egern_Producer() {
             port_hopping_interval: proxy["hop-interval"]
           };
         } else if (proxy.type === "trojan") {
-          if (proxy.network === "ws") {
+          if (isEgernHttpUpgrade(proxy)) {
+            proxy.http_upgrade = getEgernHttpUpgrade(proxy);
+          } else if (proxy.network === "ws") {
             proxy.websocket = {
               path: proxy["ws-opts"]?.path,
               host: proxy["ws-opts"]?.headers?.Host
@@ -14650,7 +14697,8 @@ function Egern_Producer() {
             sni: proxy.sni,
             skip_tls_verify: proxy["skip-cert-verify"],
             reality: getReality(proxy),
-            websocket: proxy.websocket
+            websocket: proxy.websocket,
+            http_upgrade: proxy.http_upgrade
           };
         } else if (proxy.type === "anytls") {
           proxy = {
@@ -14667,7 +14715,9 @@ function Egern_Producer() {
           };
         } else if (proxy.type === "vmess") {
           const security = normalizeVmessSecurity(proxy.cipher);
-          if (proxy.network === "ws") {
+          if (isEgernHttpUpgrade(proxy)) {
+            proxy.transport = getEgernHttpUpgradeTransport(proxy);
+          } else if (proxy.network === "ws") {
             proxy.transport = {
               [proxy.tls ? "wss" : "ws"]: {
                 path: proxy["ws-opts"]?.path,
@@ -14705,6 +14755,11 @@ function Egern_Producer() {
             };
           } else if (proxy.network === "grpc") {
             proxy.transport = getGrpcTransport(proxy);
+          } else if (proxy.network === "xhttp") {
+            proxy.transport = getEgernXhttpTransport(
+              proxy,
+              original
+            );
           } else if ((proxy.network === "tcp" || !proxy.network) && proxy.tls) {
             proxy.transport = {
               tls: {
@@ -14732,11 +14787,15 @@ function Egern_Producer() {
             transport: proxy.transport
           };
         } else if (proxy.type === "vless") {
-          if (proxy.encryption && proxy.encryption !== "none")
+          if (!includeUnsupportedProxy && proxy.encryption && proxy.encryption !== "none") {
             throw new Error(
               `VLESS encryption is not supported`
             );
-          if (proxy.network === "ws") {
+          }
+          const encryption = includeUnsupportedProxy ? getEgernVlessEncryption(proxy.encryption) : void 0;
+          if (isEgernHttpUpgrade(proxy)) {
+            proxy.transport = getEgernHttpUpgradeTransport(proxy);
+          } else if (proxy.network === "ws") {
             proxy.transport = {
               [proxy.tls ? "wss" : "ws"]: {
                 path: proxy["ws-opts"]?.path,
@@ -14774,6 +14833,11 @@ function Egern_Producer() {
             };
           } else if (proxy.network === "grpc") {
             proxy.transport = getGrpcTransport(proxy);
+          } else if (proxy.network === "xhttp") {
+            proxy.transport = getEgernXhttpTransport(
+              proxy,
+              original
+            );
           } else if (proxy.network === "tcp" || !proxy.network) {
             proxy.transport = {
               [proxy.tls ? "tls" : "tcp"]: {
@@ -14783,8 +14847,9 @@ function Egern_Producer() {
               }
             };
             flow = proxy.flow;
-            if (flow === "") flow = void 0;
           }
+          if (encryption) flow = proxy.flow;
+          if (flow === "") flow = void 0;
           proxy = {
             type: "vless",
             name: proxy.name,
@@ -14795,7 +14860,8 @@ function Egern_Producer() {
             tfo: getTfo(proxy),
             udp_relay: getUdpRelay(proxy),
             transport: proxy.transport,
-            flow
+            flow,
+            ...encryption ? { encryption } : {}
           };
         } else if (proxy.type === "wireguard") {
           if (Array.isArray(proxy.peers) && proxy.peers.length > 0) {
@@ -14844,8 +14910,21 @@ function Egern_Producer() {
           };
         } else if (proxy.type === "snell") {
           const snellVersion = normalizeSnellVersion(
-            proxy.version
+            proxy.version,
+            maxSnellVersion
           );
+          const obfs = proxy["obfs-opts"]?.mode || proxy.obfs;
+          if (includeUnsupportedProxy && snellVersion === 6 && obfs) {
+            throw new Error(
+              `Snell version 6 does not support obfs`
+            );
+          }
+          if (includeUnsupportedProxy && [4, 5].includes(snellVersion) && obfs === "tls") {
+            throw new Error(
+              `Snell version ${snellVersion} does not support TLS obfs`
+            );
+          }
+          const supportsUdp = snellVersion == null || snellVersion >= 3;
           proxy = {
             type: "snell",
             name: proxy.name,
@@ -14853,13 +14932,18 @@ function Egern_Producer() {
             port: proxy.port,
             psk: proxy.psk,
             version: snellVersion,
-            ...snellVersion == null || snellVersion >= 3 ? {
+            ...supportsUdp ? {
               udp_relay: getUdpRelay(proxy)
             } : {},
             reuse: proxy.reuse,
-            obfs: proxy["obfs-opts"]?.mode || proxy.obfs,
+            obfs,
             obfs_host: proxy["obfs-opts"]?.host || proxy["obfs-host"] || proxy.obfs_host,
-            tfo: getTfo(proxy)
+            tfo: getTfo(proxy),
+            ...includeUnsupportedProxy ? getEgernSnellOptions(
+              original,
+              snellVersion,
+              supportsUdp
+            ) : {}
           };
         }
         if ([
@@ -14933,9 +15017,17 @@ function Egern_Producer() {
         delete proxy["no-resolve"];
         if (proxy.transport) {
           for (const key in proxy.transport) {
-            if (key !== "grpc" && (Object.keys(proxy.transport[key]).length === 0 || Object.values(proxy.transport[key]).every(
-              (value) => value == null
-            ))) {
+            if (
+              // 这些传输层没有参数也成立，不能删成 tcp
+              ![
+                "grpc",
+                "xhttp",
+                "http_upgrade",
+                "http_upgrade_tls"
+              ].includes(key) && (Object.keys(proxy.transport[key]).length === 0 || Object.values(proxy.transport[key]).every(
+                (value) => value == null
+              ))
+            ) {
               delete proxy.transport[key];
             }
           }
@@ -14983,6 +15075,11 @@ function getNonEmptyValue(value) {
   if (typeof value === "string" && value.length === 0) return void 0;
   return value;
 }
+function compact(object) {
+  return Object.fromEntries(
+    Object.entries(object).filter(([, value]) => value != null)
+  );
+}
 function getReality(proxy) {
   const realityOpts = proxy?.["reality-opts"];
   if (!realityOpts) return void 0;
@@ -14992,6 +15089,13 @@ function getReality(proxy) {
   if (publicKey != null) reality.public_key = publicKey;
   if (shortId != null) reality.short_id = shortId;
   return Object.keys(reality).length > 0 ? reality : void 0;
+}
+function getEgernXhttpReality(proxy) {
+  const realityOpts = proxy?.["reality-opts"];
+  if (realityOpts && getNonEmptyValue(realityOpts["public-key"]) == null) {
+    throw new Error("REALITY requires a non-blank public-key");
+  }
+  return getReality(proxy);
 }
 function getGrpcTransport(proxy) {
   return {
@@ -15009,11 +15113,317 @@ function isEgernGrpcGun(proxy) {
   if (grpcType == null) return true;
   return `${grpcType}`.trim().toLowerCase() === "gun";
 }
-function normalizeSnellVersion(version) {
+function normalizeSnellVersion(version, maxVersion) {
   if (version == null) return void 0;
   const normalized = `${version}`.trim();
-  if (!/^[1-5]$/.test(normalized)) return null;
-  return parseInt(normalized, 10);
+  if (!/^[1-9]$/.test(normalized)) return null;
+  const parsed = parseInt(normalized, 10);
+  return parsed <= maxVersion ? parsed : null;
+}
+function getEgernSnellOptions(proxy, snellVersion, supportsUdp) {
+  const mode = snellVersion === 6 ? getEgernSnellMode(proxy.mode) : void 0;
+  const udpPort = supportsUdp ? getPort(proxy["udp-port"]) : void 0;
+  const obfsUri = proxy["obfs-opts"]?.path || proxy["obfs-uri"] || proxy.obfs_uri;
+  return {
+    ...mode ? { mode } : {},
+    ...(snellVersion == null || snellVersion === 1) && [true, "true"].includes(proxy.aes) ? { aes: true } : {},
+    ...udpPort != null ? { udp_port: udpPort } : {},
+    ...obfsUri ? { obfs_uri: obfsUri } : {}
+  };
+}
+var EGERN_SNELL_MODES = ["default", "unshaped", "unsafe-raw"];
+function getEgernSnellMode(mode) {
+  if (mode == null || `${mode}`.trim() === "") return void 0;
+  const normalized = `${mode}`.trim().toLowerCase();
+  if (!EGERN_SNELL_MODES.includes(normalized)) {
+    throw new Error(`Snell mode ${mode} is not supported`);
+  }
+  return normalized;
+}
+function getPort(value) {
+  const port = normalizeXhttpIntegerValue(value, { allowNegative: false });
+  return port != null && port >= 1 && port <= 65535 ? port : void 0;
+}
+var BANDWIDTH_BIT_UNITS = {
+  "": 1e6,
+  b: 1,
+  bps: 1,
+  k: 1e3,
+  kb: 1e3,
+  kbps: 1e3,
+  m: 1e6,
+  mb: 1e6,
+  mbps: 1e6,
+  g: 1e9,
+  gb: 1e9,
+  gbps: 1e9,
+  t: 1e12,
+  tb: 1e12,
+  tbps: 1e12
+};
+var BANDWIDTH_BYTE_PREFIXES = { "": 1, k: 1e3, m: 1e6, g: 1e9, t: 1e12 };
+function parseBandwidthBps(value) {
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) && value >= 0 ? value * 1e6 : void 0;
+  }
+  const match = /^(\d+)\s*([a-z]*)$/i.exec(`${value}`.trim());
+  if (!match) return void 0;
+  const [, digits, unit] = match;
+  let scale;
+  if (unit.endsWith("Bps")) {
+    const prefix = unit.slice(0, -3).toLowerCase();
+    if (Object.hasOwn(BANDWIDTH_BYTE_PREFIXES, prefix)) {
+      scale = BANDWIDTH_BYTE_PREFIXES[prefix] * 8;
+    }
+  } else if (Object.hasOwn(BANDWIDTH_BIT_UNITS, unit.toLowerCase())) {
+    scale = BANDWIDTH_BIT_UNITS[unit.toLowerCase()];
+  }
+  if (scale == null) return void 0;
+  const bps = parseInt(digits, 10) * scale;
+  return Number.isSafeInteger(bps) ? bps : void 0;
+}
+function getEgernBandwidth(proxy, key) {
+  const value = proxy[key];
+  if (value == null || `${value}`.trim() === "") return void 0;
+  const bps = parseBandwidthBps(value);
+  if (bps == null) {
+    app_default.warn(
+      `Egern Hysteria2 proxy ${proxy.name}: ${key} ${value} is not a valid bandwidth; ignored`
+    );
+    return void 0;
+  }
+  if (bps === 0) return void 0;
+  if (bps % 1e6 === 0) return bps / 1e6;
+  return bps % 1e3 === 0 ? `${bps / 1e3} kbps` : `${bps} bps`;
+}
+function getEgernBandwidths(proxy) {
+  const up = getEgernBandwidth(proxy, "up");
+  const down = getEgernBandwidth(proxy, "down");
+  return {
+    ...up != null ? { bandwidth_up: up } : {},
+    ...down != null ? { bandwidth_down: down } : up != null ? { bandwidth_down: 0 } : {}
+  };
+}
+function getEgernHeaders(headers) {
+  if (!isPlainObject(headers)) return void 0;
+  const result = {};
+  for (const [key, value] of Object.entries(headers)) {
+    const headerValue = getFirstValue(value);
+    if (!isNotBlank(key) || headerValue == null || typeof headerValue === "object") {
+      continue;
+    }
+    result[key] = `${headerValue}`;
+  }
+  return Object.keys(result).length > 0 ? result : void 0;
+}
+function isEgernHttpUpgrade(proxy) {
+  return proxy.network === "httpupgrade" || proxy.network === "ws" && Boolean(proxy["ws-opts"]?.["v2ray-http-upgrade"]);
+}
+function getEgernHttpUpgrade(proxy) {
+  if (proxy["reality-opts"]) {
+    throw new Error("REALITY over HTTPUpgrade is not supported");
+  }
+  const opts = (proxy.network === "httpupgrade" ? proxy["http-upgrade-opts"] : proxy["ws-opts"]) ?? {};
+  return compact({
+    path: getNonEmptyValue(opts.path) ?? "/",
+    headers: getEgernHeaders(opts.headers)
+  });
+}
+function getEgernHttpUpgradeTransport(proxy) {
+  const upgrade = getEgernHttpUpgrade(proxy);
+  if (!proxy.tls) return { http_upgrade: upgrade };
+  return {
+    http_upgrade_tls: compact({
+      ...upgrade,
+      sni: proxy.sni,
+      skip_tls_verify: proxy["skip-cert-verify"]
+    })
+  };
+}
+function getEgernVlessEncryption(value) {
+  if (value == null) return void 0;
+  const encryption = `${value}`.trim();
+  if (!encryption || encryption.toLowerCase() === "none") return void 0;
+  const [method, mode, rtt, ...settings] = encryption.split(".");
+  if (method !== "mlkem768x25519plus" || !["native", "xorpub", "random"].includes(mode) || !["0rtt", "1rtt"].includes(rtt) || !settings.some((part) => part && !/^-?\d+-\d+-\d+$/.test(part))) {
+    throw new Error("Unsupported VLESS encryption format");
+  }
+  return encryption;
+}
+var EGERN_XHTTP_MODES = ["auto", "packet-up", "stream-up", "stream-one"];
+var EGERN_XHTTP_EXTRA_FIELDS = {
+  "x-padding-bytes": ["x_padding_bytes", "range"],
+  "x-padding-obfs-mode": ["x_padding_obfs_mode", "boolean"],
+  "x-padding-key": ["x_padding_key", "string"],
+  "x-padding-header": ["x_padding_header", "string"],
+  "x-padding-placement": ["x_padding_placement", "string"],
+  "x-padding-method": ["x_padding_method", "string"],
+  "no-grpc-header": ["no_grpc_header", "boolean"],
+  "uplink-http-method": ["uplink_http_method", "string"],
+  "session-placement": ["session_placement", "string"],
+  "session-key": ["session_key", "string"],
+  "session-table": ["session_table", "string"],
+  "session-length": ["session_length", "range"],
+  "seq-placement": ["seq_placement", "string"],
+  "seq-key": ["seq_key", "string"],
+  "uplink-data-placement": ["uplink_data_placement", "string"],
+  "uplink-data-key": ["uplink_data_key", "string"],
+  "uplink-chunk-size": ["uplink_chunk_size", "range"],
+  "sc-max-each-post-bytes": ["sc_max_each_post_bytes", "range"],
+  "sc-min-posts-interval-ms": ["sc_min_posts_interval_ms", "range"]
+};
+var EGERN_XHTTP_XMUX_FIELDS = {
+  "max-concurrency": ["max_concurrency", "range"],
+  "max-connections": ["max_connections", "range"],
+  "c-max-reuse-times": ["c_max_reuse_times", "range"],
+  "h-max-request-times": ["h_max_request_times", "range"],
+  "h-max-reusable-secs": ["h_max_reusable_secs", "range"],
+  "h-keep-alive-period": ["h_keep_alive_period", "integer"]
+};
+function getEgernXhttpValue(value, kind) {
+  if (value == null) return void 0;
+  switch (kind) {
+    case "range":
+      if (typeof value === "number") {
+        return Number.isSafeInteger(value) ? value : void 0;
+      }
+      return typeof value === "string" ? value : void 0;
+    case "integer":
+      return normalizeXhttpIntegerValue(value);
+    case "boolean":
+      if (typeof value === "boolean") return value;
+      return value === "true" || value === "false" ? value === "true" : void 0;
+    default:
+      if (typeof value === "string") return value;
+      return typeof value === "number" && Number.isFinite(value) ? `${value}` : void 0;
+  }
+}
+function getEgernXhttpFields(source, fields) {
+  const result = {};
+  if (!isPlainObject(source)) return result;
+  for (const [key, [name, kind]] of Object.entries(fields)) {
+    const value = getEgernXhttpValue(source[key], kind);
+    if (value !== void 0) result[name] = value;
+  }
+  return result;
+}
+function getEgernXhttpExtra(source, reuseSettings, downloadSettings) {
+  const extra = getEgernXhttpFields(source, EGERN_XHTTP_EXTRA_FIELDS);
+  const xmux = getEgernXhttpFields(reuseSettings, EGERN_XHTTP_XMUX_FIELDS);
+  if (Object.keys(xmux).length > 0) extra.xmux = xmux;
+  if (downloadSettings) extra.download_settings = downloadSettings;
+  return Object.keys(extra).length > 0 ? extra : void 0;
+}
+function getEgernXhttpAlpn(alpn, tls, reality, mihomo2 = false) {
+  const list = (Array.isArray(alpn) ? alpn : []).map((item) => `${item}`.trim().toLowerCase()).filter((item) => item.length > 0);
+  if (mihomo2 && !tls && !(list.length === 1 && ["http/1.1", "h3"].includes(list[0]))) {
+    return "h2";
+  }
+  if (list.length !== 1) return void 0;
+  const [only] = list;
+  if (only === "h3") return tls && !reality ? "h3" : void 0;
+  return ["h2", "http/1.1"].includes(only) ? only : void 0;
+}
+function getEgernXhttpHttpVersion(tls, reality, alpn) {
+  if (reality) return "h2";
+  if (tls) return ["http/1.1", "h3"].includes(alpn) ? alpn : "h2";
+  return alpn === "h2" ? "h2" : "http/1.1";
+}
+function getExplicitSni(proxy) {
+  return proxy.sni === proxy._auto_sni ? void 0 : proxy.sni;
+}
+function getEgernXhttpDownloadSettings(proxy, opts) {
+  const download = opts["download-settings"];
+  if (!isPlainObject(download)) return void 0;
+  if (download.plugin === "shadow-tls" || isPlainObject(download["shadow-tls-opts"])) {
+    throw new Error(
+      "XHTTP download-settings with ShadowTLS is not supported"
+    );
+  }
+  const inherit = proxy._mihomo_xhttp_download === true;
+  const pick = (key, nodeValue) => download[key] ?? (inherit ? nodeValue : void 0);
+  const address = getNonEmptyValue(download.server) ?? (inherit ? proxy.server : void 0);
+  if (address == null) return void 0;
+  const port = getPort(download.port) ?? (inherit ? getPort(proxy.port) : void 0);
+  if (port == null) {
+    throw new Error("XHTTP download-settings require a port");
+  }
+  const downloadReality = download["reality-opts"];
+  const reality = downloadReality != null ? inherit && isPlainObject(downloadReality) && downloadReality["public-key"] === "" ? void 0 : getEgernXhttpReality(download) : inherit ? getEgernXhttpReality(proxy) : void 0;
+  const tls = Boolean(pick("tls", proxy.tls)) || reality != null;
+  const fingerprint = getFingerprintSha256({
+    "tls-fingerprint": download["tls-fingerprint"] ?? download.fingerprint ?? (inherit ? proxy["tls-fingerprint"] : void 0)
+  });
+  return compact({
+    address,
+    port,
+    path: getNonEmptyValue(pick("path", opts.path)),
+    host: getNonEmptyValue(pick("host", opts.host)),
+    headers: getEgernHeaders(pick("headers", opts.headers)),
+    tls,
+    // mihomo 只继承节点上写明的 servername，两边都没写时用下行自己的地址
+    sni: tls ? getNonEmptyValue(
+      download.servername ?? download.sni ?? (inherit ? getExplicitSni(proxy) : void 0)
+    ) : void 0,
+    reality,
+    alpn: getEgernXhttpAlpn(
+      pick("alpn", proxy.alpn),
+      tls,
+      reality,
+      inherit
+    ),
+    skip_tls_verify: tls ? pick("skip-cert-verify", proxy["skip-cert-verify"]) : void 0,
+    fingerprint_sha256: tls && !reality ? fingerprint : void 0,
+    // mihomo 的下行只有自己的 reuse-settings，填充等其余各项沿用节点本身
+    extra: getEgernXhttpExtra(
+      inherit ? opts : download,
+      pick("reuse-settings", opts["reuse-settings"])
+    )
+  });
+}
+function getEgernXhttpTransport(proxy, original) {
+  const opts = isPlainObject(proxy["xhttp-opts"]) ? proxy["xhttp-opts"] : {};
+  const mode = getNonEmptyValue(opts.mode);
+  if (mode != null && !EGERN_XHTTP_MODES.includes(mode)) {
+    throw new Error(`XHTTP mode ${mode} is not supported`);
+  }
+  const reality = getEgernXhttpReality(proxy);
+  const tls = Boolean(proxy.tls) || reality != null;
+  let alpn = getEgernXhttpAlpn(
+    proxy.alpn,
+    tls,
+    reality,
+    original._mihomo_xhttp === true
+  );
+  if (["stream-up", "stream-one"].includes(mode) && getEgernXhttpHttpVersion(tls, reality, alpn) === "http/1.1") {
+    if (alpn === "http/1.1") {
+      throw new Error(
+        `XHTTP mode ${mode} is not supported over HTTP/1.1`
+      );
+    }
+    alpn = "h2";
+  }
+  const parkedInterval = original._extra_unsupported?.scMinPostsIntervalMs;
+  const extraOpts = opts["sc-min-posts-interval-ms"] == null && parkedInterval != null ? { ...opts, "sc-min-posts-interval-ms": parkedInterval } : opts;
+  return {
+    xhttp: compact({
+      path: getNonEmptyValue(opts.path),
+      host: getNonEmptyValue(opts.host),
+      mode,
+      headers: getEgernHeaders(opts.headers),
+      // Egern 的 xhttp 缺省走 TLS，明文要写 tls: false
+      tls,
+      sni: tls ? proxy.sni : void 0,
+      reality,
+      alpn,
+      skip_tls_verify: tls ? proxy["skip-cert-verify"] : void 0,
+      extra: getEgernXhttpExtra(
+        extraOpts,
+        opts["reuse-settings"],
+        getEgernXhttpDownloadSettings(original, opts)
+      )
+    })
+  };
 }
 var EGERN_SSR_METHODS = [
   "none",
@@ -15110,10 +15520,13 @@ function supportsRootFingerprintSha256(original, proxy) {
 }
 function addTransportFingerprintSha256(transport, fingerprintSha256) {
   if (!transport) return;
-  for (const key of ["grpc", "http2", "tls", "wss"]) {
+  for (const key of ["grpc", "http2", "tls", "wss", "http_upgrade_tls"]) {
     if (transport[key]) {
       transport[key].fingerprint_sha256 = fingerprintSha256;
     }
+  }
+  if (transport.xhttp?.tls && !transport.xhttp.reality) {
+    transport.xhttp.fingerprint_sha256 = fingerprintSha256;
   }
 }
 
