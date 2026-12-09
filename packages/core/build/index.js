@@ -1831,7 +1831,7 @@ function getRandomInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 function getRandomPort(portString) {
-  let portParts = portString.split(/,|\//);
+  let portParts = portString.split(/[,;/]/);
   let randomPart = portParts[Math.floor(Math.random() * portParts.length)];
   if (randomPart.includes("-")) {
     let [min, max] = randomPart.split("-").map(Number);
@@ -7486,13 +7486,15 @@ function getWireGuardAddressWithCIDR(proxy = {}, family = "ipv4") {
   );
   return `${parsed.address}/${normalizedCIDR ?? parsed.cidr ?? config.defaultCIDR}`;
 }
-function produceProxyListOutput(list, type, opts = {}) {
-  list = list.map((proxy) => {
-    if (!Object.hasOwn(proxy, "ecn")) return proxy;
-    const config = { ...proxy };
-    delete config.ecn;
-    return config;
-  });
+function produceProxyListOutput(list, type, opts = {}, { preserveEcn = false } = {}) {
+  if (!preserveEcn) {
+    list = list.map((proxy) => {
+      if (!Object.hasOwn(proxy, "ecn")) return proxy;
+      const config = { ...proxy };
+      delete config.ecn;
+      return config;
+    });
+  }
   if (type === "internal") return list;
   if (opts.prettyYaml || opts["pretty-yaml"]) {
     return normalizeClashYaml(
@@ -8196,6 +8198,14 @@ prefer-ipv6 = true`);
   if (listenPort == null && allowPeerAccess != null) {
     result.append(`
 allow-peer-access = ${allowPeerAccess}`);
+  }
+  const peerPassthroughPorts = proxy["peer-passthrough-ports"];
+  const peerPassthroughPortsValue = Array.isArray(peerPassthroughPorts) ? peerPassthroughPorts.join(", ") : peerPassthroughPorts;
+  if (isNotBlank(peerPassthroughPortsValue)) {
+    result.append(
+      `
+peer-passthrough-ports = ${peerPassthroughPortsValue}`
+    );
   }
   result.appendIfPresent(`
 listen-port = ${listenPort}`, "listen-port");
@@ -9032,6 +9042,9 @@ function Clash_Producer() {
 }
 
 // src/vendors/Sub-Store/backend/src/core/proxy-utils/producers/stash.js
+var VMESS_NETWORKS = ["tcp", "ws", "h2", "http", "grpc"];
+var VLESS_REALITY_NETWORKS = [...VMESS_NETWORKS, "xhttp"];
+var VLESS_ENCRYPTION = /^mlkem768x25519plus\.(?:native|xorpub|random)\.[01]rtt\.\S+$/;
 function Stash_Producer() {
   const type = "ALL";
   const produce2 = (proxies, type2, opts = {}) => {
@@ -9057,7 +9070,7 @@ function Stash_Producer() {
         "trusttunnel",
         "masque",
         "mieru"
-      ].includes(proxy.type) || proxy.type === "ss" && ![
+      ].includes(proxy.type) || ["ss", "ssr"].includes(proxy.type) && ![
         "aes-128-gcm",
         "aes-192-gcm",
         "aes-256-gcm",
@@ -9068,6 +9081,7 @@ function Stash_Producer() {
         "aes-192-ctr",
         "aes-256-ctr",
         "rc4-md5",
+        "chacha20",
         "chacha20-ietf",
         "xchacha20",
         "chacha20-ietf-poly1305",
@@ -9078,7 +9092,13 @@ function Stash_Producer() {
         return false;
       } else if (!supportsShadowsocksV2rayPluginMode(proxy, ["websocket"])) {
         return false;
-      } else if (["vless"].includes(proxy.type) && proxy["reality-opts"] && proxy.network && !["tcp"].includes(proxy.network)) {
+      } else if (proxy.type === "ss" && proxy.plugin === "shadow-tls" && isPresent2(proxy["plugin-opts"], "version") && ![2, 3].includes(Number(proxy["plugin-opts"].version))) {
+        return false;
+      } else if (proxy.type === "vmess" && proxy.network && !VMESS_NETWORKS.includes(proxy.network)) {
+        return false;
+      } else if (proxy.type === "vless" && proxy["reality-opts"] && proxy.network && !VLESS_REALITY_NETWORKS.includes(proxy.network)) {
+        return false;
+      } else if (proxy.type === "vless" && proxy.network === "xhttp" && proxy.flow === "xtls-rprx-vision" && (typeof proxy.encryption !== "string" || !VLESS_ENCRYPTION.test(proxy.encryption))) {
         return false;
       } else if (["anytls"].includes(proxy.type) && proxy.network && (!["tcp"].includes(proxy.network) || ["tcp"].includes(proxy.network) && proxy["reality-opts"])) {
         return false;
@@ -9102,11 +9122,8 @@ function Stash_Producer() {
         }
         proxy.cipher = normalizeClashVmessSecurity(proxy.cipher);
       } else if (proxy.type === "tuic") {
-        if (isPresent2(proxy, "alpn")) {
-          proxy.alpn = Array.isArray(proxy.alpn) ? proxy.alpn : [proxy.alpn];
-        } else {
-          proxy.alpn = ["h3"];
-        }
+        const alpn = (Array.isArray(proxy.alpn) ? proxy.alpn : [proxy.alpn]).filter(isNotBlank);
+        proxy.alpn = alpn.length ? alpn : ["h3"];
         if (isPresent2(proxy, "tfo") && !isPresent2(proxy, "fast-open")) {
           proxy["fast-open"] = proxy.tfo;
           delete proxy.tfo;
@@ -9169,10 +9186,16 @@ function Stash_Producer() {
         proxy["pre-shared-key"] = proxy["preshared-key"];
       } else if (proxy.type === "snell" && proxy.version < 3) {
         delete proxy.udp;
+      } else if (proxy.type === "ssh" && isPresent2(proxy, "username")) {
+        proxy.user ??= proxy.username;
+        delete proxy.username;
       } else if (proxy.type === "vless") {
-        if (isPresent2(proxy, "sni")) {
-          proxy.servername = proxy.sni;
-          delete proxy.sni;
+        const download = proxy.network === "xhttp" ? proxy["xhttp-opts"]?.["download-settings"] : void 0;
+        for (const endpoint of [proxy, download]) {
+          if (isPresent2(endpoint, "servername")) {
+            endpoint.sni ??= endpoint.servername;
+            delete endpoint.servername;
+          }
         }
       }
       if (["vmess", "vless"].includes(proxy.type) && proxy.network === "http") {
@@ -9246,6 +9269,20 @@ function Stash_Producer() {
         proxy["benchmark-timeout"] = proxy["test-timeout"];
         delete proxy["test-timeout"];
       }
+      if (Object.hasOwn(proxy, "ecn")) {
+        const supportsEcn = ["hysteria", "hysteria2", "tuic", "juicity"].includes(
+          proxy.type
+        ) || proxy.type === "masque" && (!proxy.network || proxy.network === "h3");
+        const enabled = [true, "true", "on"].includes(proxy.ecn);
+        const disabled = [false, "false", "off"].includes(
+          proxy.ecn
+        );
+        if (supportsEcn && (enabled || disabled)) {
+          proxy.ecn = enabled;
+        } else {
+          delete proxy.ecn;
+        }
+      }
       delete proxy.subName;
       delete proxy.collectionName;
       delete proxy.id;
@@ -9269,7 +9306,7 @@ function Stash_Producer() {
       }
       return proxy;
     });
-    return produceProxyListOutput(list, type2, opts);
+    return produceProxyListOutput(list, type2, opts, { preserveEcn: true });
   };
   return { type, produce: produce2 };
 }
@@ -14117,6 +14154,89 @@ var tailscaleParser = (proxy = {}) => {
   }
   return parsedProxy;
 };
+var masqueParser = (proxy) => {
+  const network = `${proxy.network ?? ""}`.trim().toLowerCase();
+  if (!["", "h2", "h3", "quic"].includes(network)) {
+    throw new Error(
+      `Platform sing-box does not support MASQUE network: ${proxy.network}`
+    );
+  }
+  const version = { h2: 2, h3: 3, quic: 3 }[network];
+  const serverPort = parseSafeIntegerValue(`${proxy.port}`.trim());
+  const mtu = parseSafeIntegerValue(`${proxy.mtu ?? 0}`.trim());
+  if (!proxy.server || !serverPort || serverPort > 65535 || mtu == null || mtu > 4294967295) {
+    throw new Error(
+      `Invalid MASQUE server, port or MTU for proxy ${proxy.name}`
+    );
+  }
+  const address = ["ipv4", "ipv6"].map((family) => getWireGuardAddressWithCIDR(proxy, family)).filter(Boolean);
+  const privateKey = proxy["private-key"]?.trim();
+  const publicKey = proxy["public-key"]?.trim();
+  const skipCertVerify = proxy["skip-cert-verify"];
+  const insecure = Number.isInteger(skipCertVerify) ? skipCertVerify !== 0 : /^(?:true|t|1)$/i.test(`${skipCertVerify ?? ""}`.trim());
+  if (!address.length || !privateKey || !insecure && !publicKey) {
+    throw new Error(
+      `Missing MASQUE address or key for proxy ${proxy.name}`
+    );
+  }
+  const parsedProxy = {
+    type: "masque-client",
+    tag: proxy.name,
+    server: proxy.server,
+    server_port: serverPort,
+    version,
+    address,
+    mtu: mtu || void 0,
+    warp: {
+      enabled: true,
+      private_key: privateKey,
+      peer_public_key: insecure ? void 0 : publicKey
+    },
+    tls: {
+      enabled: true,
+      server_name: proxy.sni?.trim() || void 0,
+      insecure
+    },
+    bind_interface: proxy["interface-name"],
+    routing_mark: proxy["routing-mark"],
+    tcp_multi_path: proxy.mptcp ? true : void 0
+  };
+  const uri = proxy.uri?.trim();
+  if (uri) {
+    const [, host, port, path = ""] = /^https:\/\/(\[[\da-f:.]+\]|[\w.-]+)(?::(\d+))?([/?][^#{}\s\\]*)?$/i.exec(
+      uri
+    ) ?? [];
+    if (!host || port && (+port === 0 || +port > 65535) || /%(?![\da-f]{2})/i.test(path)) {
+      throw new Error(`Invalid MASQUE URI for proxy ${proxy.name}`);
+    }
+    const authority = port ? `${host}:${port}` : host;
+    if (authority.toLowerCase() !== "cloudflareaccess.com") {
+      parsedProxy.headers = { Host: authority };
+    }
+    if (version !== 2 && path && path !== "/") {
+      parsedProxy.path = path.startsWith("?") ? `/${path}` : path;
+    }
+  }
+  const quicCongestion = `${proxy["congestion-controller"] ?? ""}`.trim().toLowerCase();
+  if (version !== 2) {
+    if (["cubic", "new_reno"].includes(quicCongestion)) {
+      parsedProxy.h3_congestion_control = quicCongestion;
+    } else if (["bbr", "bbr_meta_v1", "bbr_meta_v2"].includes(quicCongestion)) {
+      parsedProxy.h3_congestion_control = "bbr";
+    }
+  }
+  const ipStack = proxy["ip-stack"];
+  const stackMode = `${ipStack?.mode ?? ""}`.trim().toLowerCase();
+  const tcpCongestion = `${ipStack?.["congestion-controller"] ?? ""}`.trim().toLowerCase();
+  if (["", "auto", "mips"].includes(stackMode) && ["reno", "cubic", "bbr"].includes(tcpCongestion)) {
+    parsedProxy.tcp_congestion_control = tcpCongestion;
+  }
+  detourParser(proxy, parsedProxy);
+  tfoParser(proxy, parsedProxy);
+  ipVersionParser(proxy, parsedProxy);
+  domainResolverParser(proxy, parsedProxy);
+  return parsedProxy;
+};
 var wireguardParser = (proxy = {}) => {
   const address = ["ipv4", "ipv6"].map((family) => getWireGuardAddressWithCIDR(proxy, family)).filter((i) => i);
   const listenPort = parseSafeIntegerValue(proxy._listen_port);
@@ -14399,6 +14519,14 @@ function singbox_Producer() {
           case "wireguard":
             list.push(wireguardParser(proxy));
             break;
+          case "masque":
+            if (!opts["include-unsupported-proxy"]) {
+              throw new Error(
+                `Platform sing-box does not support proxy type: ${proxy.type}`
+              );
+            }
+            list.push(masqueParser(proxy));
+            break;
           case "anytls":
             list.push(
               anytlsParser(
@@ -14424,7 +14552,7 @@ function singbox_Producer() {
         if (opts["include-unsupported-proxy"] && proxy["name-cert-verify"]) {
           for (let i = listStart; i < list.length; i++) {
             const outbound = list[i];
-            if (outbound.tls)
+            if (outbound.tls && outbound.type !== "masque-client")
               outbound.tls.certificate_server_name = proxy["name-cert-verify"];
           }
         }
@@ -14436,7 +14564,9 @@ function singbox_Producer() {
     if (type2 === "internal") return list;
     const categorized = list.reduce(
       (result, item) => {
-        if (["wireguard", "tailscale"].includes(item.type)) {
+        if (["wireguard", "tailscale", "masque-client"].includes(
+          item.type
+        )) {
           result.endpoints.push(item);
         } else {
           result.outbounds.push(item);
