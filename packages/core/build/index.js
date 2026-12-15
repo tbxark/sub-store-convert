@@ -3648,6 +3648,10 @@ server_dns = comma "server-dns" equals value:(
     proxy["server-dns"] = value.split(",").map((item) => item.trim()).filter(Boolean);
 }
 
+interface_option = comma key:("interface"/"allow-other-interface") equals value:option_value {
+    options.setLoonInterfaceOption(proxy, key, value);
+}
+
 tag = match:[^=,]* { proxy.name = match.join("").trim(); }
 quoted_value = '"' match:$[^"]* '"' { return match; }
 option_value = quoted_value / match:$[^,"]* { return match.trim(); }
@@ -3655,8 +3659,16 @@ comma = _ "," _
 equals = _ "=" _
 _ = [ \r\t]*
 bool = b:("true"/"false") { return b === "true" }
-others = server_dns / (comma [^=,]+ equals [^=,]+)
+others = server_dns / interface_option / (comma [^=,]+ equals [^=,]+)
 `;
+function setLoonInterfaceOption(proxy, key, value) {
+  value = value.trim();
+  if (key === "interface") {
+    if (value) proxy.interface = value;
+  } else if (value === "true" || value === "false") {
+    proxy[key] = value === "true";
+  }
+}
 function decodeGeckoPassword(value) {
   const bytes = import_buffer.Buffer.from(value, "base64");
   const password = bytes.toString("utf8");
@@ -3675,6 +3687,7 @@ function getParser2() {
         LOON_TROJAN_GRPC_H2C,
         getLoonXhttpAlpnSettings,
         setLoonXhttpOption,
+        setLoonInterfaceOption,
         decodeGeckoPassword
       })
     };
@@ -6864,7 +6877,16 @@ function Loon_WireGuard() {
         }
       ]
     };
-    proxy;
+    const fields = line.replace(peers, "").match(/(?:[^",]+|"[^"]*")+/g);
+    for (const field of fields) {
+      const option = field.match(
+        /^\s*(interface|allow-other-interface)\s*=\s*(.*)$/i
+      );
+      if (!option) continue;
+      const [, key, raw] = option;
+      const value = raw.trim().replace(/^"(.*)"$/, "$1");
+      setLoonInterfaceOption(proxy, key.toLowerCase(), value);
+    }
     if (Array.isArray(proxy.dns) && proxy.dns.length > 0) {
       proxy["remote-dns-resolve"] = true;
     }
@@ -9469,7 +9491,17 @@ function Loon_Producer() {
   };
   return {
     produce: (proxy, type, opts = {}) => {
-      const result = produce2(proxy, type, opts);
+      let result = produce2(proxy, type, opts);
+      const interfaceName = getIfNotBlank(
+        proxy.interface ?? proxy["interface-name"]
+      )?.trim();
+      if (interfaceName) {
+        result += `,interface=${formatLoonValue(interfaceName)}`;
+      }
+      const allowOther = proxy["allow-other-interface"];
+      if ([true, false, "true", "false"].includes(allowOther)) {
+        result += `,allow-other-interface=${allowOther}`;
+      }
       const serverDns = proxy["server-dns"];
       return Array.isArray(serverDns) && serverDns.length > 0 ? `${result},server-dns="${serverDns.join(",")}"` : result;
     }
