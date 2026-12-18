@@ -2218,7 +2218,7 @@ var grammars = String.raw`
         return value.replace(/\\(["\\])/g, "$1");
     }
     function supportsQuotedEscapes() {
-        return proxy.type === "vless" || proxy.type === "h2-connect";
+        return proxy.type === "vless" || proxy.type === "h2-connect" || proxy.type === "snell";
     }
     function readQuotedHeaderKey(text, start) {
         const quote = text[start];
@@ -2642,8 +2642,7 @@ ssh = tag equals "ssh" address (username password)? (usernamek passwordk)? (serv
     proxy.type = "ssh";
     handleShadowTLS();
 }
-snell = tag equals ("snell"i/"opensnell"i) address (snell_version/snell_mode/snell_psk/obfs/obfs_host/obfs_uri/udp_relay/udp_port/reuse/alpn/shadow_tls_version/shadow_tls_sni/shadow_tls_password/proxy_policy_parameter/others)* {
-    proxy.type = "snell";
+snell = tag equals snell_address (snell_version/snell_mode/snell_psk/obfs/obfs_host/obfs_uri/udp_relay/udp_port/reuse/alpn/shadow_tls_version/shadow_tls_sni/shadow_tls_password/proxy_policy_parameter/others)* {
     // handle obfs
     if (obfs.type == "http" || obfs.type === "tls") {
         $set(proxy, "obfs-opts.mode", obfs.type);
@@ -2800,13 +2799,18 @@ client_fingerprint = comma "client-fingerprint" equals value:quoted_value { clie
 client_cert = comma "client-cert" equals match:[^,]+ { proxy["keystore-client-cert"] = stripQuotes(match.join("")); }
 ech_config = comma "ech-config" equals value:quoted_value { echConfig = value; }
 
-snell_psk = comma "psk" equals value:quoted_value { proxy.psk = value; }
+snell_address = ("snell"i/"opensnell"i) address { proxy.type = "snell"; }
+snell_psk = comma "psk" equals value:(
+    text:double_quoted_value {
+        const escaped = text.includes('\\"') || text.endsWith("\\\\");
+        return escaped ? unescapeQuotedValue(text) : text;
+    }
+    / quoted_value
+) { proxy.psk = value; }
 snell_version = comma "version" equals match:$[0-9]+ { proxy.version = parseInt(match.trim()); }
 snell_mode = comma "mode" equals match:[^,]+ {
-    const mode = stripQuotes(match.join("")).trim();
-    if (["default", "unshaped", "unsafe-raw"].includes(mode)) {
-        proxy.mode = mode;
-    }
+    const mode = stripQuotes(match.join("")).trim().toLowerCase();
+    if (mode) proxy.mode = mode;
 }
 
 usernamek = comma "username" equals match:[^,]+ { proxy.username = match.join("").replace(/^"(.*?)"$/, '$1').replace(/^'(.*?)'$/, '$1'); }
@@ -4380,6 +4384,23 @@ function formatSurgeVmessEncryptMethod(security) {
   ]);
   if (normalized === VMESS_SECURITY_AUTO) return void 0;
   return normalized === "chacha20-poly1305" ? "chacha20-ietf-poly1305" : normalized;
+}
+
+// src/vendors/Sub-Store/backend/src/core/proxy-utils/snell.js
+var import_buffer3 = __toESM(require_buffer());
+var SNELL_V6_MODES = ["default", "unshaped", "unsafe-raw"];
+function normalizeSnellV6Mode(mode) {
+  if (mode == null || `${mode}`.trim() === "") return void 0;
+  const normalized = `${mode}`.trim().toLowerCase();
+  if (!SNELL_V6_MODES.includes(normalized)) {
+    throw new Error(`Snell mode ${mode} is not supported`);
+  }
+  return normalized;
+}
+function isValidSnellV6Psk(psk) {
+  if (typeof psk !== "string" && !Number.isFinite(psk)) return false;
+  const length = import_buffer3.Buffer.byteLength(String(psk), "utf8");
+  return length >= 12 && length <= 255;
 }
 
 // src/vendors/Sub-Store/backend/src/core/proxy-utils/parsers/index.js
@@ -7003,10 +7024,18 @@ function Snell() {
   const name = "Snell Parser";
   const test = (line) => /^[^=,]*=\s*(?:snell|opensnell)\s*,/i.test(line);
   const parse2 = (line) => {
-    const fields = line.match(/(?:[^",]+|"[^"]*")+/g).slice(3);
+    const fields = line.match(/(?:[^",]+|"(?:\\.|[^"\\])*")+/g).slice(3);
     const loonOption = /^(?:(?:udp|obfs-name|ip-mode|server-dns)\s*=|block-quic\s*=\s*(?:true|false)$)/;
     const isLoon = fields[0]?.trim().startsWith('"') || fields.some((field) => loonOption.test(field.trim()));
-    return (isLoon ? getParser2() : getParser()).parse(line);
+    const proxy = (isLoon ? getParser2() : getParser()).parse(line);
+    if (proxy.mode && !SNELL_V6_MODES.includes(proxy.mode)) {
+      if (proxy.version === 6) {
+        app_default.error(`Unsupported Snell v6 mode for proxy ${proxy.name}`);
+        return [];
+      }
+      delete proxy.mode;
+    }
+    return proxy;
   };
   return { name, test, parse: parse2 };
 }
@@ -7366,6 +7395,10 @@ function isPresent2(obj, attr) {
 function quoteProxyValue(value) {
   return `"${String(value).replace(/["\\]/g, "\\$&")}"`;
 }
+function quoteSnellPsk(value) {
+  const psk = String(value);
+  return psk.includes('"') || psk.endsWith("\\") ? quoteProxyValue(psk) : `"${psk}"`;
+}
 function supportsVlessTransportSecurity(proxy) {
   const { network, flow, encryption } = proxy;
   const reality = proxy["reality-opts"];
@@ -7595,6 +7628,10 @@ function appendSurgePolicyParameters(result, proxy) {
   };
   for (const [key, value] of Object.entries(parameters)) {
     if (value == null) continue;
+    if (proxy.type === "snell" && key === "underlying-proxy" && /[,"'\\]/.test(value)) {
+      result.append(`,${key}=${quoteProxyValue(value)}`);
+      continue;
+    }
     const formatted = typeof value === "string" && value.includes(",") ? quoteSurgeValue(value) : value;
     result.append(`,${key}=${formatted}`);
   }
@@ -8130,7 +8167,7 @@ function snell(proxy) {
   const result = new Result(proxy);
   result.append(`${proxy.name}=${proxy.type},${proxy.server},${proxy.port}`);
   result.appendIfPresent(`,version=${proxy.version}`, "version");
-  result.appendIfPresent(`,psk="${proxy.psk}"`, "psk");
+  result.appendIfPresent(`,psk=${quoteSnellPsk(proxy.psk)}`, "psk");
   if (Number(proxy.version) === 6) {
     result.appendIfPresent(`,mode=${proxy.mode}`, "mode");
   }
@@ -8346,7 +8383,6 @@ function handleTransport(result, proxy, includeUnsupportedProxy) {
 import { Base64 as Base643 } from "js-base64";
 
 // src/vendors/Sub-Store/backend/src/core/proxy-utils/producers/clashmeta.js
-var import_buffer3 = __toESM(require_buffer());
 var ipVersions2 = {
   dual: "dual",
   "v4-only": "ipv4",
@@ -8688,10 +8724,9 @@ function supportsMihomoSnell(proxy) {
   } else if (!obfsModes.includes(obfsOpts?.mode ?? "")) {
     reason = "unsupported obfs-opts.mode";
   } else if (isV6) {
-    const pskLength = import_buffer3.Buffer.byteLength(String(psk), "utf8");
-    if (pskLength < 12 || pskLength > 255) {
+    if (!isValidSnellV6Psk(psk)) {
       reason = "PSK must be 12 to 255 UTF-8 bytes";
-    } else if (!["", "default", "unshaped", "unsafe-raw"].includes(mode ?? "")) {
+    } else if (mode != null && mode !== "" && !SNELL_V6_MODES.includes(mode)) {
       reason = "unsupported mode";
     }
   }
@@ -12753,33 +12788,53 @@ function anytls4(proxy) {
   return result.toString();
 }
 function snell3(proxy) {
-  if (isPresent2(proxy, "version") && ![1, 2, 3, 4, 5].includes(Number(proxy.version))) {
+  const version = Number(proxy.version ?? 1);
+  if (![1, 2, 3, 4, 5, 6].includes(version)) {
     throw new Error(
       `Platform ${targetPlatform5} does not support snell version ${proxy.version}`
     );
   }
   const result = new Result(proxy);
   result.append(`${proxy.name}=${proxy.type},${proxy.server},${proxy.port}`);
-  result.appendIfPresent(`,version=${proxy.version}`, "version");
-  result.appendIfPresent(`,psk="${proxy.psk}"`, "psk");
-  result.appendIfPresent(
-    `,obfs=${proxy["obfs-opts"]?.mode}`,
-    "obfs-opts.mode"
-  );
-  result.appendIfPresent(
-    `,obfs-host=${proxy["obfs-opts"]?.host}`,
-    "obfs-opts.host"
-  );
-  result.appendIfPresent(
-    `,obfs-uri=${proxy["obfs-opts"]?.path}`,
-    "obfs-opts.path"
-  );
+  result.appendIfPresent(`,version=${version}`, "version");
+  result.appendIfPresent(`,psk=${quoteSnellPsk(proxy.psk)}`, "psk");
+  if (version === 6) {
+    if (proxy.obfs || proxy.plugin || !_7.isEmpty(proxy["obfs-opts"])) {
+      throw new Error("Surfboard Snell v6 does not support obfs");
+    }
+    if (!isValidSnellV6Psk(proxy.psk)) {
+      throw new Error("Snell v6 PSK must be 12 to 255 UTF-8 bytes");
+    }
+    const mode = normalizeSnellV6Mode(proxy.mode);
+    if (mode) result.append(`,mode=${mode}`);
+  } else {
+    result.appendIfPresent(
+      `,obfs=${proxy["obfs-opts"]?.mode}`,
+      "obfs-opts.mode"
+    );
+    result.appendIfPresent(
+      `,obfs-host=${proxy["obfs-opts"]?.host}`,
+      "obfs-opts.host"
+    );
+    result.appendIfPresent(
+      `,obfs-uri=${proxy["obfs-opts"]?.path}`,
+      "obfs-opts.path"
+    );
+  }
   result.appendIfPresent(`,tfo=${proxy.tfo}`, "tfo");
-  if (proxy.version >= 3) {
+  if (version >= 3) {
     result.appendIfPresent(`,udp-relay=${proxy.udp}`, "udp");
   }
   result.appendIfPresent(`,block-quic=${proxy["block-quic"]}`, "block-quic");
-  return result.toString();
+  result.appendIfPresent(
+    `,underlying-proxy=${quoteProxyValue(proxy["underlying-proxy"])}`,
+    "underlying-proxy"
+  );
+  const line = result.toString();
+  if (/[\r\n]/.test(line)) {
+    throw new Error("Surfboard Snell proxy contains a line break");
+  }
+  return line;
 }
 function shadowsocks4(proxy) {
   const result = new Result(proxy);
@@ -15268,7 +15323,7 @@ function normalizeSnellVersion(version) {
   return /^[1-6]$/.test(normalized) ? Number(normalized) : null;
 }
 function getEgernSnellOptions(proxy, snellVersion, supportsUdp) {
-  const mode = snellVersion === 6 ? getEgernSnellMode(proxy.mode) : void 0;
+  const mode = snellVersion === 6 ? normalizeSnellV6Mode(proxy.mode) : void 0;
   const udpPort = supportsUdp ? getPort(proxy["udp-port"]) : void 0;
   const obfsUri = proxy["obfs-opts"]?.path || proxy["obfs-uri"] || proxy.obfs_uri;
   return {
@@ -15277,15 +15332,6 @@ function getEgernSnellOptions(proxy, snellVersion, supportsUdp) {
     ...udpPort != null ? { udp_port: udpPort } : {},
     ...obfsUri ? { obfs_uri: obfsUri } : {}
   };
-}
-var EGERN_SNELL_MODES = ["default", "unshaped", "unsafe-raw"];
-function getEgernSnellMode(mode) {
-  if (mode == null || `${mode}`.trim() === "") return void 0;
-  const normalized = `${mode}`.trim().toLowerCase();
-  if (!EGERN_SNELL_MODES.includes(normalized)) {
-    throw new Error(`Snell mode ${mode} is not supported`);
-  }
-  return normalized;
 }
 function getPort(value) {
   const port = normalizeXhttpIntegerValue(value, { allowNegative: false });
