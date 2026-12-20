@@ -1,6 +1,6 @@
 {
   "name": "@sub-store-convert/cli",
-  "version": "2.44.53",
+  "version": "2.44.55",
   "type": "module",
   "main": "./src/index.js",
   "license": "MIT",
