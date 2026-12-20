@@ -4531,6 +4531,35 @@ function URI_PROXY() {
   };
   return { name, test, parse: parse2 };
 }
+function URI_Naive() {
+  const name = "URI NaiveProxy Parser";
+  const test = (line) => /^naive\+(https|quic):\/\//i.test(line);
+  const parse2 = (line) => {
+    const { content, fragment } = splitURIFragment(line);
+    const match = /^naive\+(https|quic):\/\/(?:([^:@/?]*):([^@/?]*)@)?(\[[^\]]+\]|[^:/?@\s]+)(?::(\d+))?\/?(\?.*)?$/i.exec(
+      content
+    );
+    if (!match) throw new Error("Invalid NaiveProxy URI");
+    const [, protocol, username, password, server, port = "443", query] = match;
+    if (Number(port) < 1 || Number(port) > 65535)
+      throw new Error("Invalid NaiveProxy port");
+    const proxy = {
+      type: "naive",
+      name: fragment || `naive ${server}:${port}`,
+      server,
+      port: Number(port),
+      protocol: protocol.toLowerCase()
+    };
+    if (username != null) {
+      proxy.username = decodeURIComponent(username);
+      proxy.password = decodeURIComponent(password);
+    }
+    const headers = getPathQueryParam(query, "extra-headers");
+    if (headers) proxy["extra-headers"] = headers;
+    return proxy;
+  };
+  return { name, test, parse: parse2 };
+}
 function URI_SOCKS() {
   const name = "URI SOCKS Parser";
   const test = (line) => {
@@ -7068,6 +7097,7 @@ function isIP(ip) {
 }
 var parsers_default = [
   URI_PROXY(),
+  URI_Naive(),
   URI_SOCKS(),
   URI_SS(),
   URI_SSR(),
@@ -7213,6 +7243,7 @@ function HTML() {
   const parse2 = () => "";
   return { name, test, parse: parse2 };
 }
+var SUBSCRIPTION_LINE = /^(?:[\w+]+:\/\/\S|\w+\s*=\s*\w)/m;
 function Base64Encoded() {
   const name = "Base64 Pre-processor";
   const keys = [
@@ -7250,7 +7281,7 @@ function Base64Encoded() {
   };
   const parse2 = function(raw) {
     const decoded = Base642.decode(raw);
-    if (!/^\w+(:\/\/|\s*?=\s*?)\w+/m.test(decoded)) {
+    if (!SUBSCRIPTION_LINE.test(decoded)) {
       app_default.error(
         `Base64 Pre-processor error: decoded line does not start with protocol`
       );
@@ -7267,7 +7298,7 @@ function fallbackBase64Encoded() {
   };
   const parse2 = function(raw) {
     const decoded = Base642.decode(raw);
-    if (!/^\w+(:\/\/|\s*?=\s*?)\w+/m.test(decoded)) {
+    if (!SUBSCRIPTION_LINE.test(decoded)) {
       app_default.error(
         `Fallback Base64 Pre-processor error: decoded line does not start with protocol`
       );
@@ -7391,6 +7422,19 @@ var Result = class {
 function isPresent2(obj, attr) {
   const data = _4.get(obj, attr);
   return typeof data !== "undefined" && data !== null;
+}
+function parseUdpFlag(value) {
+  if (value == null) return;
+  if (typeof value === "string") value = value.trim().toLowerCase();
+  return [true, 1, "1", "true", "on"].includes(value);
+}
+function getUdpOverTcpOptions(proxy) {
+  const version = proxy["udp-over-tcp-version"];
+  return {
+    udp: parseUdpFlag(proxy.udp),
+    uot: parseUdpFlag(proxy["udp-over-tcp"] ?? proxy.uot),
+    version: typeof version === "string" && /^\d+$/.test(version.trim()) ? Number(version) : version
+  };
 }
 function quoteProxyValue(value) {
   return `"${String(value).replace(/["\\]/g, "\\$&")}"`;
@@ -8382,6 +8426,41 @@ function handleTransport(result, proxy, includeUnsupportedProxy) {
 // src/vendors/Sub-Store/backend/src/core/proxy-utils/producers/surgemac.js
 import { Base64 as Base643 } from "js-base64";
 
+// src/vendors/Sub-Store/backend/src/core/proxy-utils/naive.js
+function getNaiveProtocol(proxy) {
+  const protocol = String(proxy.protocol ?? "").trim().toLowerCase();
+  if (protocol) return protocol;
+  return [true, 1, "1", "true", "on"].includes(proxy.quic) ? "quic" : "https";
+}
+function formatNaiveHeaders(headers) {
+  if (typeof headers === "string") return headers.replace(/\r?\n/g, "\r\n");
+  if (!isPlainObject(headers)) return;
+  const lines = [];
+  for (const [name, values] of Object.entries(headers)) {
+    const value = Array.isArray(values) ? values[0] : values;
+    if (!name || /[:\r\n]/.test(name) || value == null || /[\r\n]/.test(value))
+      continue;
+    lines.push(`${name}: ${value}`);
+  }
+  return lines.join("\r\n");
+}
+function parseNaiveHeaders(headers) {
+  if (isPlainObject(headers)) return headers;
+  if (typeof headers !== "string") return;
+  const entries = /* @__PURE__ */ new Map();
+  for (const line of headers.split(/\r?\n/)) {
+    const separator = line.indexOf(":");
+    if (separator < 1) continue;
+    const name = line.slice(0, separator).trim();
+    if (!name) continue;
+    entries.set(name.toLowerCase(), [
+      name,
+      line.slice(separator + 1).trim()
+    ]);
+  }
+  if (entries.size) return Object.fromEntries(entries.values());
+}
+
 // src/vendors/Sub-Store/backend/src/core/proxy-utils/producers/clashmeta.js
 var ipVersions2 = {
   dual: "dual",
@@ -8410,7 +8489,7 @@ function warnMihomoUnsupportedEchDnsFields(proxy, type) {
     "xhttp-opts.download-settings.ech-opts"
   );
 }
-function ClashMeta_Producer() {
+function ClashMeta_Producer({ forSingBox = false } = {}) {
   const type = "ALL";
   const produce2 = (proxies, type2, opts = {}) => {
     const list = proxies.filter((proxy) => {
@@ -8472,7 +8551,9 @@ function ClashMeta_Producer() {
           `Platform Mihomo does not support Snell shadow-tls with obfs for proxy ${proxy.name}. Proxy has been filtered.`
         );
         return false;
-      } else if (["juicity", "naive"].includes(proxy.type)) {
+      } else if (proxy.type === "juicity") {
+        return false;
+      } else if (proxy.type === "naive" && !supportsMihomoNaive(proxy)) {
         return false;
       } else if (["ss"].includes(proxy.type) && ![
         "aes-128-ctr",
@@ -8535,6 +8616,31 @@ function ClashMeta_Producer() {
           delete proxy.sni;
         }
         proxy.cipher = normalizeVmessSecurity(proxy.cipher);
+      } else if (proxy.type === "naive" && !forSingBox) {
+        proxy.protocol = getNaiveProtocol(proxy);
+        const { udp, uot, version } = getUdpOverTcpOptions(proxy);
+        if (udp != null) proxy.udp = udp;
+        if (uot != null) proxy["udp-over-tcp"] = uot;
+        if (version != null)
+          proxy["udp-over-tcp-version"] = version;
+        delete proxy.uot;
+        if (proxy["extra-headers"] != null) {
+          proxy["extra-headers"] = formatNaiveHeaders(
+            proxy["extra-headers"]
+          );
+        }
+        if (proxy["ca-str"]) proxy.ca = proxy["ca-str"];
+        delete proxy["ca-str"];
+        delete proxy.quic;
+        delete proxy["quic-congestion-control"];
+        delete proxy["congestion-controller"];
+        delete proxy["udp-nameserver"];
+        delete proxy["skip-cert-verify"];
+        delete proxy["client-fingerprint"];
+        delete proxy.alpn;
+        delete proxy["stream-receive-window"];
+        delete proxy["connection-receive-window"];
+        delete proxy["connection-rotation-interval"];
       } else if (proxy.type === "tuic") {
         if (isPresent2(proxy, "alpn")) {
           proxy.alpn = Array.isArray(proxy.alpn) ? proxy.alpn : [proxy.alpn];
@@ -8707,6 +8813,30 @@ function isSupportedMihomoVersion(version, supportedVersions) {
   }
   const parsed = Number(normalized);
   return Number.isInteger(parsed) && supportedVersions.includes(parsed);
+}
+function supportsMihomoNaive(proxy) {
+  const protocol = getNaiveProtocol(proxy);
+  if (!["https", "quic", "http"].includes(protocol)) return false;
+  if (protocol === "http" && proxy["ech-opts"]?.enable) return false;
+  const { version } = getUdpOverTcpOptions(proxy);
+  if (version != null && ![0, 1, 2].includes(version)) return false;
+  const ca = proxy["ca-str"] || proxy.ca;
+  if (protocol !== "http" && ca && !/-----BEGIN CERTIFICATE-----/.test(ca)) {
+    app_default.error(
+      `Mihomo NaiveProxy ${proxy.name} requires PEM content in ca. Proxy has been filtered.`
+    );
+    return false;
+  }
+  for (const key of [
+    "insecure-concurrency",
+    "idle-timeout",
+    "tunnel-timeout"
+  ]) {
+    const value = proxy[key];
+    if (value != null && (!/^\d+$/.test(value) || Number(value) > 2147483647))
+      return false;
+  }
+  return true;
 }
 function supportsMihomoSnell(proxy) {
   if (!isSupportedMihomoVersion(proxy.version, [0, 1, 2, 3, 4, 5, 6])) {
@@ -9125,6 +9255,7 @@ function Stash_Producer() {
         "anytls",
         "tailscale",
         "trusttunnel",
+        "naive",
         "masque",
         "mieru"
       ].includes(proxy.type) || ["ss", "ssr"].includes(proxy.type) && ![
@@ -9146,6 +9277,8 @@ function Stash_Producer() {
         "2022-blake3-aes-128-gcm",
         "2022-blake3-aes-256-gcm"
       ].includes(proxy.cipher) || proxy.type === "snell" && proxy.version > 6) {
+        return false;
+      } else if (proxy.type === "naive" && !["https", "quic"].includes(getNaiveProtocol(proxy))) {
         return false;
       } else if (!supportsShadowsocksV2rayPluginMode(proxy, ["websocket"])) {
         return false;
@@ -9178,6 +9311,25 @@ function Stash_Producer() {
           delete proxy.sni;
         }
         proxy.cipher = normalizeClashVmessSecurity(proxy.cipher);
+      } else if (proxy.type === "naive") {
+        const protocol = getNaiveProtocol(proxy);
+        if (["https", "quic"].includes(protocol)) {
+          proxy.quic = protocol === "quic";
+          delete proxy.protocol;
+        }
+        if (proxy["quic-congestion-control"] != null) {
+          proxy["congestion-controller"] ??= proxy["quic-congestion-control"];
+        }
+        delete proxy["quic-congestion-control"];
+        if (proxy["extra-headers"] != null) {
+          proxy["extra-headers"] = parseNaiveHeaders(
+            proxy["extra-headers"]
+          );
+        }
+        const { udp, uot } = getUdpOverTcpOptions(proxy);
+        if (udp != null) proxy.udp = udp;
+        if (uot != null) proxy["udp-over-tcp"] = uot;
+        delete proxy.uot;
       } else if (proxy.type === "tuic") {
         const alpn = (Array.isArray(proxy.alpn) ? proxy.alpn : [proxy.alpn]).filter(isNotBlank);
         proxy.alpn = alpn.length ? alpn : ["h3"];
@@ -13188,6 +13340,14 @@ var networkParser = (proxy, parsedProxy) => {
     parsedProxy.network = "tcp";
   }
 };
+var udpOverTcpParser = (proxy, parsedProxy) => {
+  const { udp, uot, version } = getUdpOverTcpOptions(proxy);
+  if (!uot || proxy.type === "naive" && udp !== true) return;
+  parsedProxy.udp_over_tcp = {
+    enabled: true,
+    version: version === 2 ? 2 : 1
+  };
+};
 var tfoParser = (proxy, parsedProxy) => {
   parsedProxy.tcp_fast_open = false;
   if (proxy.tfo) parsedProxy.tcp_fast_open = true;
@@ -13418,7 +13578,9 @@ var getSingBoxUtlsFingerprint = (value) => {
 };
 var tlsCertificateParser = (proxy, parsedProxy) => {
   const tls = parsedProxy.tls;
-  if (proxy.ca) tls.certificate_path = `${proxy.ca}`;
+  if (proxy.type === "naive" && /-----BEGIN CERTIFICATE-----/.test(proxy.ca)) {
+    tls.certificate = [proxy.ca];
+  } else if (proxy.ca) tls.certificate_path = `${proxy.ca}`;
   if (proxy.ca_str) tls.certificate = [proxy.ca_str];
   if (proxy["ca-str"]) tls.certificate = [proxy["ca-str"]];
   if (proxy._certificate) tls.certificate = proxy._certificate;
@@ -13460,6 +13622,26 @@ var tlsParser = (proxy, parsedProxy) => {
   if (proxy.sni && proxy.sni !== "") parsedProxy.tls.server_name = proxy.sni;
   if (proxy["skip-cert-verify"]) parsedProxy.tls.insecure = true;
   if (proxy.insecure) parsedProxy.tls.insecure = true;
+  if (proxy._ech && isPlainObject(proxy._ech)) {
+    parsedProxy.tls.ech = proxy._ech;
+  } else if (proxy["ech-opts"] && isPlainObject(proxy["ech-opts"])) {
+    parsedProxy.tls.ech = parsedProxy.tls.ech || {};
+    parsedProxy.tls.ech.enabled = proxy["ech-opts"].enable;
+    const echOptsConfig = proxy["ech-opts"].config;
+    if (Array.isArray(echOptsConfig) || typeof echOptsConfig === "string") {
+      const config = normalizePemLines(echOptsConfig, "ECH CONFIGS");
+      if (config) parsedProxy.tls.ech.config = config;
+    }
+    parsedProxy.tls.ech.query_server_name = proxy["ech-opts"]["query-server-name"];
+    parsedProxy.tls.ech.config_path = proxy["ech-opts"]["config-path"];
+    parsedProxy.tls.ech.fragment = proxy["ech-opts"]["fragment"];
+    parsedProxy.tls.ech.fragment_fallback_delay = proxy["ech-opts"]["fragment-fallback-delay"];
+    parsedProxy.tls.ech.record_fragment = proxy["ech-opts"]["record-fragment"];
+  }
+  if (proxy.type === "naive") {
+    tlsCertificateParser(proxy, parsedProxy);
+    return;
+  }
   if (proxy["disable-sni"]) parsedProxy.tls.disable_sni = true;
   if (typeof proxy.alpn === "string") {
     parsedProxy.tls.alpn = [proxy.alpn];
@@ -13482,22 +13664,6 @@ var tlsParser = (proxy, parsedProxy) => {
         enabled: true,
         fingerprint
       };
-  }
-  if (proxy._ech && isPlainObject(proxy._ech)) {
-    parsedProxy.tls.ech = proxy._ech;
-  } else if (proxy["ech-opts"] && isPlainObject(proxy["ech-opts"])) {
-    parsedProxy.tls.ech = parsedProxy.tls.ech || {};
-    parsedProxy.tls.ech.enabled = proxy["ech-opts"].enable;
-    const echOptsConfig = proxy["ech-opts"].config;
-    if (Array.isArray(echOptsConfig) || typeof echOptsConfig === "string") {
-      const config = normalizePemLines(echOptsConfig, "ECH CONFIGS");
-      if (config) parsedProxy.tls.ech.config = config;
-    }
-    parsedProxy.tls.ech.query_server_name = proxy["ech-opts"]["query-server-name"];
-    parsedProxy.tls.ech.config_path = proxy["ech-opts"]["config-path"];
-    parsedProxy.tls.ech.fragment = proxy["ech-opts"]["fragment"];
-    parsedProxy.tls.ech.fragment_fallback_delay = proxy["ech-opts"]["fragment-fallback-delay"];
-    parsedProxy.tls.ech.record_fragment = proxy["ech-opts"]["record-fragment"];
   }
   if (proxy._curve_preferences && Array.isArray(proxy._curve_preferences)) {
     parsedProxy.tls.curve_preferences = proxy._curve_preferences;
@@ -13615,13 +13781,7 @@ var shadowTLSParser = (proxy = {}) => {
     password: proxy.password,
     detour: getShadowTLSTag(proxy)
   };
-  if (proxy.uot) ssPart.udp_over_tcp = true;
-  if (proxy["udp-over-tcp"]) {
-    ssPart.udp_over_tcp = {
-      enabled: true,
-      version: !proxy["udp-over-tcp-version"] || proxy["udp-over-tcp-version"] === 1 ? 1 : 2
-    };
-  }
+  udpOverTcpParser(proxy, ssPart);
   networkParser(proxy, ssPart);
   smuxParser(proxy.smux, ssPart);
   return {
@@ -13697,13 +13857,7 @@ var ssParser = (proxy = {}) => {
   };
   if (parsedProxy.server_port < 0 || parsedProxy.server_port > 65535)
     throw "invalid port";
-  if (proxy.uot) parsedProxy.udp_over_tcp = true;
-  if (proxy["udp-over-tcp"]) {
-    parsedProxy.udp_over_tcp = {
-      enabled: true,
-      version: !proxy["udp-over-tcp-version"] || proxy["udp-over-tcp-version"] === 1 ? 1 : 2
-    };
-  }
+  udpOverTcpParser(proxy, parsedProxy);
   if (proxy["fast-open"]) parsedProxy.udp_fragment = true;
   networkParser(proxy, parsedProxy);
   tfoParser(proxy, parsedProxy);
@@ -13963,6 +14117,12 @@ var trojanParser = (proxy = {}) => {
   return parsedProxy;
 };
 var naiveParser = (proxy = {}) => {
+  const protocol = getNaiveProtocol(proxy);
+  if (!["https", "quic"].includes(protocol)) {
+    throw new Error(
+      `Platform sing-box does not support NaiveProxy protocol ${protocol}`
+    );
+  }
   const parsedProxy = {
     tag: proxy.name,
     type: "naive",
@@ -13972,15 +14132,9 @@ var naiveParser = (proxy = {}) => {
   };
   if (parsedProxy.server_port < 0 || parsedProxy.server_port > 65535)
     throw "invalid port";
-  if (proxy.username) parsedProxy.username = proxy.username;
-  if (proxy.password) parsedProxy.password = proxy.password;
-  if (proxy.uot) parsedProxy.udp_over_tcp = true;
-  if (proxy["udp-over-tcp"]) {
-    parsedProxy.udp_over_tcp = {
-      enabled: true,
-      version: !proxy["udp-over-tcp-version"] || proxy["udp-over-tcp-version"] === 1 ? 1 : 2
-    };
-  }
+  if (proxy.username != null) parsedProxy.username = String(proxy.username);
+  if (proxy.password != null) parsedProxy.password = String(proxy.password);
+  udpOverTcpParser(proxy, parsedProxy);
   const insecure_concurrency = parseInt(
     `${proxy["insecure-concurrency"]}`,
     10
@@ -13988,15 +14142,24 @@ var naiveParser = (proxy = {}) => {
   if (Number.isInteger(insecure_concurrency) && insecure_concurrency >= 0)
     parsedProxy.insecure_concurrency = insecure_concurrency;
   if (proxy["extra-headers"])
-    parsedProxy.extra_headers = proxy["extra-headers"];
-  if (proxy.quic) parsedProxy.quic = !!proxy.quic;
-  if (proxy["quic-congestion-control"])
-    parsedProxy.quic_congestion_control = proxy["quic-congestion-control"];
+    parsedProxy.extra_headers = parseNaiveHeaders(proxy["extra-headers"]);
+  if (protocol === "quic") parsedProxy.quic = true;
+  const congestion = String(
+    proxy["quic-congestion-control"] ?? proxy["congestion-controller"] ?? ""
+  ).trim().toLowerCase();
+  if (["bbr", "bbr2", "cubic", "reno"].includes(congestion))
+    parsedProxy.quic_congestion_control = congestion;
+  if (proxy["stream-receive-window"] != null)
+    parsedProxy.stream_receive_window = proxy["stream-receive-window"];
+  if (proxy["connection-receive-window"] != null)
+    parsedProxy.connection_receive_window = proxy["connection-receive-window"];
+  const rotation = proxy["connection-rotation-interval"] ?? proxy["tunnel-timeout"];
+  if (rotation != null)
+    parsedProxy.connection_rotation_interval = /^\d+$/.test(rotation) ? `${rotation}s` : rotation;
   if (proxy["fast-open"]) parsedProxy.udp_fragment = true;
   tfoParser(proxy, parsedProxy);
   detourParser(proxy, parsedProxy);
   tlsParser(proxy, parsedProxy);
-  smuxParser(proxy.smux, parsedProxy);
   ipVersionParser(proxy, parsedProxy);
   domainResolverParser(proxy, parsedProxy);
   if (parsedProxy.tls?.insecure) {
@@ -14438,7 +14601,7 @@ function singbox_Producer() {
         }
       ])
     );
-    ClashMeta_Producer().produce(proxies, "internal", { "include-unsupported-proxy": true }).map((proxy) => {
+    ClashMeta_Producer({ forSingBox: true }).produce(proxies, "internal", { "include-unsupported-proxy": true }).map((proxy) => {
       const listStart = list.length;
       try {
         const shadowTLS = originalShadowTLS.get(proxy);
