@@ -6,5 +6,5 @@ services:
     ports:
       - "3000:3000"
     environment:
-      # Set TOKEN in the shell or in a .env file next to this file.
-      TOKEN: ${TOKEN:?TOKEN is required}
+      # Replace with your own random string, e.g. `openssl rand -hex 32`
+      TOKEN: "change-me"

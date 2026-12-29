@@ -222,10 +222,9 @@ Or use the workspace shortcut:
 pnpm run start:docker
 ```
 
-Or use [docker-compose.yml](docker-compose.yml), which requires `TOKEN` to be set:
+Or use [docker-compose.yml](docker-compose.yml). Replace the `TOKEN` value in it with your own first, then run:
 
 ```bash
-echo "TOKEN=$(openssl rand -hex 32)" > .env
 docker compose up -d
 ```
 
