@@ -218,13 +218,13 @@ Run the image:
 docker run --rm --name sub-store-convert -p 3000:3000 -e TOKEN=<your-token> ghcr.io/tbxark/sub-store-convert:latest
 ```
 
-Or use the workspace shortcut:
+Or use the workspace shortcut for local development. It binds to `127.0.0.1` only and forwards `TOKEN` if it is exported in your shell:
 
 ```bash
 pnpm run start:docker
 ```
 
-Or use [docker-compose.yml](docker-compose.yml). Replace the `TOKEN` value in it with your own first, then run:
+Or use [docker-compose.yml](docker-compose.yml). Set a unique, nonempty `TOKEN` in your shell or in the gitignored `.env` file beside the Compose file (for example, generate a value with `openssl rand -hex 32`). Reuse your existing token on subsequent starts; Compose refuses to start if the token is unset or empty.
 
 ```bash
 docker compose up -d
