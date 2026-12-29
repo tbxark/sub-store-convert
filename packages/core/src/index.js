@@ -6,6 +6,9 @@ export const parsers = parsersImport;
 export const produce = produceImport;
 export const preprocessors = preprocessorsImport;
 
+// __VERSION__ is injected from package.json at build time (see esbuild.config.js)
+const USER_AGENT = `sub-store-convert/${__VERSION__}`
+
 /**
  * Find and load the producer for the target format
  * @param {string} target - Target format name
@@ -28,7 +31,9 @@ export function loadProducer(target) {
  */
 export async function loadRemoteData(url) {
     try {
-        const response = await fetch(url)
+        const response = await fetch(url, {
+            headers: { 'User-Agent': USER_AGENT }
+        })
         const raw = await response.text()
         
         for (const preprocessor of preprocessors) {

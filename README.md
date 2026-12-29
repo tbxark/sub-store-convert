@@ -19,7 +19,7 @@ This repository is a pnpm workspace with three packages:
 
 | Package | Description |
 | --- | --- |
-| `@sub-store-convert/core` | Core conversion library. Exports `convert()` and lower-level parser/producer helpers. |
+| `@sub-store-convert/core` | Core conversion library, published to npm as `sub-store-convert`. Exports `convert()` and lower-level parser/producer helpers. |
 | `@sub-store-convert/app` | Hono HTTP app for local server and Cloudflare Workers. |
 | `@sub-store-convert/cli` | Interactive CLI wrapper around the core converter. |
 
@@ -108,10 +108,16 @@ The CLI prompts for the target format. Press Enter to use the default target, `s
 
 ### Core API
 
-Use the core package directly from JavaScript:
+The core package is published to npm as [`sub-store-convert`](https://www.npmjs.com/package/sub-store-convert):
+
+```bash
+npm install sub-store-convert
+```
+
+Use it directly from JavaScript:
 
 ```js
-import { convert } from '@sub-store-convert/core'
+import { convert } from 'sub-store-convert'
 
 const output = await convert('https://example.com/subscription', 'surge', {
   udp: true,

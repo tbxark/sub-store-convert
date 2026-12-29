@@ -15933,6 +15933,7 @@ var producers_default = {
 var parsers = parsers_default;
 var produce = producers_default;
 var preprocessors = preprocessors_default;
+var USER_AGENT = `sub-store-convert/${"2.46.1"}`;
 function loadProducer(target) {
   const targetLower = target.toLowerCase();
   for (const key of Object.keys(produce)) {
@@ -15944,7 +15945,9 @@ function loadProducer(target) {
 }
 async function loadRemoteData(url) {
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, {
+      headers: { "User-Agent": USER_AGENT }
+    });
     const raw = await response.text();
     for (const preprocessor of preprocessors) {
       try {
