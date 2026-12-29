@@ -1,0 +1,10 @@
+services:
+  sub-store-convert:
+    image: ghcr.io/tbxark/sub-store-convert:latest
+    container_name: sub-store-convert
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # Set TOKEN in the shell or in a .env file next to this file.
+      TOKEN: ${TOKEN:?TOKEN is required}

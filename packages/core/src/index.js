@@ -8,6 +8,32 @@ export const preprocessors = preprocessorsImport;
 
 // __VERSION__ is injected from package.json at build time (see esbuild.config.js)
 const USER_AGENT = `sub-store-convert/${__VERSION__}`
+const FETCH_TIMEOUT_MS = 10_000
+const MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+
+/**
+ * Read a response body as text, aborting once it exceeds the size limit
+ * @param {Response} response - Fetch response
+ * @param {number} maxBytes - Maximum (decompressed) body size
+ * @returns {Promise<string>} Response text
+ */
+async function readTextWithLimit(response, maxBytes) {
+    if (!response.body) return ''
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let size = 0
+    let text = ''
+    while (true) {
+        const { done, value } = await reader.read()
+        if (done) return text + decoder.decode()
+        size += value.byteLength
+        if (size > maxBytes) {
+            reader.cancel().catch(() => {})
+            throw new Error(`Response exceeds ${maxBytes} bytes`)
+        }
+        text += decoder.decode(value, { stream: true })
+    }
+}
 
 /**
  * Find and load the producer for the target format
@@ -32,9 +58,11 @@ export function loadProducer(target) {
 export async function loadRemoteData(url) {
     try {
         const response = await fetch(url, {
-            headers: { 'User-Agent': USER_AGENT }
+            headers: { 'User-Agent': USER_AGENT },
+            // Covers both the response headers and the body
+            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
         })
-        const raw = await response.text()
+        const raw = await readTextWithLimit(response, MAX_RESPONSE_BYTES)
         
         for (const preprocessor of preprocessors) {
             try {

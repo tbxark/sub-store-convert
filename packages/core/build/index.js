@@ -15934,6 +15934,26 @@ var parsers = parsers_default;
 var produce = producers_default;
 var preprocessors = preprocessors_default;
 var USER_AGENT = `sub-store-convert/${"2.46.1"}`;
+var FETCH_TIMEOUT_MS = 1e4;
+var MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
+async function readTextWithLimit(response, maxBytes) {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > maxBytes) {
+      reader.cancel().catch(() => {
+      });
+      throw new Error(`Response exceeds ${maxBytes} bytes`);
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
 function loadProducer(target) {
   const targetLower = target.toLowerCase();
   for (const key of Object.keys(produce)) {
@@ -15946,9 +15966,11 @@ function loadProducer(target) {
 async function loadRemoteData(url) {
   try {
     const response = await fetch(url, {
-      headers: { "User-Agent": USER_AGENT }
+      headers: { "User-Agent": USER_AGENT },
+      // Covers both the response headers and the body
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
     });
-    const raw = await response.text();
+    const raw = await readTextWithLimit(response, MAX_RESPONSE_BYTES);
     for (const preprocessor of preprocessors) {
       try {
         if (preprocessor.test(raw)) {

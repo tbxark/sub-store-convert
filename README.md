@@ -81,12 +81,13 @@ curl "http://localhost:3000/sub?target=surge&url=https%3A%2F%2Fexample.com%2Fsub
 GET /sub?target=<target>&url=<subscription-url>
 ```
 
-Required query parameters:
+Query parameters:
 
 | Parameter | Description |
 | --- | --- |
 | `target` | Output format, for example `surge`, `qx`, `mihomo`, `sing-box`, or `json`. |
-| `url` | Remote subscription URL. Multiple URLs can be joined with `|`. |
+| `url` | Remote subscription URL (`http` or `https`). Up to 10 URLs can be joined with `|`; duplicates are fetched once. |
+| `token` | Access token. Required only when the `TOKEN` environment variable is set. |
 
 Additional query parameters are passed to the converter as options. String values of `true`, `false`, and numeric values are converted to booleans or numbers automatically.
 
@@ -95,6 +96,19 @@ Example with multiple subscription URLs:
 ```bash
 curl "http://localhost:3000/sub?target=mihomo&url=https%3A%2F%2Fexample.com%2Fa%7Chttps%3A%2F%2Fexample.com%2Fb"
 ```
+
+Each subscription is limited to 10 seconds and 10 MB. A subscription that exceeds either limit is skipped.
+
+#### Access token
+
+Without a token, anyone who knows the address can use the service to send requests. Set the `TOKEN` environment variable on any public deployment:
+
+```bash
+TOKEN=<your-token> pnpm run start
+curl "http://localhost:3000/sub?token=<your-token>&target=surge&url=https%3A%2F%2Fexample.com%2Fsubscription"
+```
+
+Requests with a missing or wrong token get a `401` response.
 
 ### CLI
 
@@ -182,6 +196,12 @@ Deploy with Wrangler:
 pnpm --filter @sub-store-convert/app worker:deploy
 ```
 
+Set the access token as a secret:
+
+```bash
+pnpm --filter @sub-store-convert/app exec wrangler secret put TOKEN
+```
+
 ### Docker
 
 Build the Docker image locally:
@@ -193,13 +213,20 @@ pnpm run build:docker
 Run the image:
 
 ```bash
-docker run --rm --name sub-store-convert -p 3000:3000 ghcr.io/tbxark/sub-store-convert:latest
+docker run --rm --name sub-store-convert -p 3000:3000 -e TOKEN=<your-token> ghcr.io/tbxark/sub-store-convert:latest
 ```
 
 Or use the workspace shortcut:
 
 ```bash
 pnpm run start:docker
+```
+
+Or use [docker-compose.yml](docker-compose.yml), which requires `TOKEN` to be set:
+
+```bash
+echo "TOKEN=$(openssl rand -hex 32)" > .env
+docker compose up -d
 ```
 
 ## Vendor Update
