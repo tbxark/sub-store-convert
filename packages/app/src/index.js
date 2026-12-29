@@ -70,7 +70,9 @@ app.get('/sub', async (c) => {
                 opts[key] = Number(val)
             }
         }
-        const res = await convert(urls.join('|'), target, opts)
+        const res = await convert(urls.join('|'), target, opts, {
+            userAgent: c.req.header('user-agent')
+        })
         return c.text(res, 200)
     } catch (e) {
         const msg = e instanceof Error ? e.message : String(e)

@@ -15933,7 +15933,6 @@ var producers_default = {
 var parsers = parsers_default;
 var produce = producers_default;
 var preprocessors = preprocessors_default;
-var USER_AGENT = `sub-store-convert/${"2.46.1"}`;
 var FETCH_TIMEOUT_MS = 1e4;
 var MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
 async function readTextWithLimit(response, maxBytes) {
@@ -15963,10 +15962,10 @@ function loadProducer(target) {
   }
   return null;
 }
-async function loadRemoteData(url) {
+async function loadRemoteData(url, { userAgent } = {}) {
   try {
     const response = await fetch(url, {
-      headers: { "User-Agent": USER_AGENT },
+      headers: userAgent ? { "User-Agent": userAgent } : {},
       // Covers both the response headers and the body
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
     });
@@ -16039,13 +16038,13 @@ function produceOutput(producer, proxyList) {
   }
   return results.join("\n");
 }
-async function convert(url, target, opts = {}) {
+async function convert(url, target, opts = {}, requestOptions = {}) {
   const producer = loadProducer(target);
   if (!producer) {
     throw new Error(`Unknown target: ${target}`);
   }
   const urls = url.split("|");
-  const allLines = await Promise.all(urls.map(loadRemoteData));
+  const allLines = await Promise.all(urls.map((item) => loadRemoteData(item, requestOptions)));
   const lines = allLines.flat();
   const proxyList = parseProxyLines(lines, opts);
   return produceOutput(producer, proxyList);

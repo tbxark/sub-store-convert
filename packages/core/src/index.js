@@ -6,8 +6,6 @@ export const parsers = parsersImport;
 export const produce = produceImport;
 export const preprocessors = preprocessorsImport;
 
-// __VERSION__ is injected from package.json at build time (see esbuild.config.js)
-const USER_AGENT = `sub-store-convert/${__VERSION__}`
 const FETCH_TIMEOUT_MS = 10_000
 const MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 
@@ -53,12 +51,14 @@ export function loadProducer(target) {
 /**
  * Load and preprocess proxy data from remote URL
  * @param {string} url - Remote subscription URL
+ * @param {Object} [requestOptions] - Request options
+ * @param {string} [requestOptions.userAgent] - User-Agent to send; the runtime default is used when omitted
  * @returns {Promise<string[]>} Array of processed proxy lines
  */
-export async function loadRemoteData(url) {
+export async function loadRemoteData(url, { userAgent } = {}) {
     try {
         const response = await fetch(url, {
-            headers: { 'User-Agent': USER_AGENT },
+            headers: userAgent ? { 'User-Agent': userAgent } : {},
             // Covers both the response headers and the body
             signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
         })
@@ -179,9 +179,10 @@ export function produceOutput(producer, proxyList) {
  * @param {string} url - Subscription URL (supports multiple URLs separated by |)
  * @param {string} target - Target format
  * @param {Object} opts - Additional options
+ * @param {Object} [requestOptions] - Request options, see loadRemoteData
  * @returns {Promise<string>} Converted configuration text
  */
-export async function convert(url, target, opts = {}) {
+export async function convert(url, target, opts = {}, requestOptions = {}) {
     const producer = loadProducer(target)
     if (!producer) {
         throw new Error(`Unknown target: ${target}`)
@@ -189,7 +190,7 @@ export async function convert(url, target, opts = {}) {
 
     // Load all subscription URLs in parallel
     const urls = url.split('|')
-    const allLines = await Promise.all(urls.map(loadRemoteData))
+    const allLines = await Promise.all(urls.map(item => loadRemoteData(item, requestOptions)))
     const lines = allLines.flat()
 
     // Parse proxy list

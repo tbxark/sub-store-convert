@@ -99,6 +99,8 @@ curl "http://localhost:3000/sub?target=mihomo&url=https%3A%2F%2Fexample.com%2Fa%
 
 Each subscription is limited to 10 seconds and 10 MB. A subscription that exceeds either limit is skipped.
 
+The client's `User-Agent` is forwarded to the subscription server.
+
 #### Access token
 
 Without a token, anyone who knows the address can use the service to send requests. Set the `TOKEN` environment variable on any public deployment:

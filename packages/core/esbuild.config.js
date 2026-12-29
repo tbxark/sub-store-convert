@@ -12,8 +12,6 @@ const dependenciesLoader = (path) => (
   Object.keys(JSON.parse(fs.readFileSync(path).toString()).dependencies)
 )
 
-const { version } = JSON.parse(fs.readFileSync('./package.json').toString())
-
 const createPackageJsonPlugin = ({source, target, extra}) => ({
   name: 'create-package-json',
   setup(build) {
@@ -37,7 +35,6 @@ esbuild.build({
   outfile: './build/index.js',
   format: 'esm',
   loader: { '.peg': 'text' },
-  define: { __VERSION__: JSON.stringify(version) },
   // `buffer` is intentionally a devDependency: vendor code (QX producer/parser) imports it,
   // and since only `dependencies` are externalized, its browser polyfill gets bundled in.
   external: [
