@@ -6609,6 +6609,7 @@ function Clash_All() {
       "openvpn",
       "tailscale",
       "easytier",
+      "tsubasa",
       "trusttunnel",
       "h2-connect",
       "naive",
@@ -12618,7 +12619,8 @@ function Shadowrocket_Producer() {
         "shadowquic",
         "zerotier",
         "masque-surge",
-        "easytier"
+        "easytier",
+        "tsubasa"
       ].includes(proxy.type)) {
         return false;
       } else if (["xhttp"].includes(proxy.network)) {
